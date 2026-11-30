@@ -1,0 +1,265 @@
+const { app, BrowserWindow, Tray, nativeImage, screen, ipcMain, dialog } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const mm = require('music-metadata');
+const { readTags, applyTags } = require('./tags');
+const popup = require('./popup');
+
+// Low-memory settings: no GPU process, small JS heap, no spellcheck
+app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('in-process-gpu');
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=128 --optimize-for-size');
+app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess,CalculateNativeWinOcclusion');
+
+const EXT = new Set(['.mp3', '.m4a', '.opus']);
+const W = 294, H = 457; // the 360x560 layout scaled by 0.8167 (zoom): one third less area, same proportions
+const MARGIN = 14;
+let win, tray, quitting = false, busy = false, lastHide = 0;
+let anim = null, base = null, shown = false;
+let cfg = { swapClicks: false, popupSec: 0, mode: 'tray', pos: null }; // sent by the page (Settings); mode: 'tray' | 'taskbar'
+const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
+function loadCfg() { try { Object.assign(cfg, JSON.parse(fs.readFileSync(cfgFile(), 'utf8'))); } catch {} } // the mode must be known before the window exists
+function saveCfg() { try { fs.writeFileSync(cfgFile(), JSON.stringify(cfg)); } catch {} }
+const inTaskbar = () => cfg.mode === 'taskbar';
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else app.on('second-instance', () => showWindow());
+app.setAppUserModelId('local.mutray');
+
+const libFile = () => path.join(app.getPath('userData'), 'library.json');
+function readLib() { try { return JSON.parse(fs.readFileSync(libFile(), 'utf8')); } catch { return { folder: null, tracks: [] }; } }
+function writeLib(lib) { fs.writeFileSync(libFile(), JSON.stringify(lib)); }
+
+async function* walk(dir) {
+  let entries;
+  try { entries = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return; }
+  for (const e of entries) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) yield* walk(p);
+    else if (EXT.has(path.extname(e.name).toLowerCase())) yield p;
+  }
+}
+async function scan(folder) {
+  const tracks = [];
+  for await (const file of walk(folder)) {
+    let c = {};
+    try { c = (await mm.parseFile(file, { skipCovers: true, duration: false })).common; } catch {}
+    tracks.push({
+      file,
+      title: c.title || path.basename(file, path.extname(file)),
+      artist: c.albumartist || c.artist || 'Unknown artist',
+      album: c.album || 'Unknown album',
+      track: (c.track && c.track.no) || 0,
+      disc: (c.disk && c.disk.no) || 1,
+      year: c.year || 0
+    });
+    if (tracks.length % 25 === 0 && win) win.webContents.send('progress', tracks.length);
+  }
+  const lib = { folder, tracks };
+  writeLib(lib);
+  return lib;
+}
+
+/* ---------- fenêtre et icône de notification ---------- */
+const icon = (n) => nativeImage.createFromPath(path.join(__dirname, 'trayicons', n + '.png')).resize({ width: 32, height: 32, quality: 'best' });
+
+function place() {
+  const b = tray.getBounds();
+  const wa = (b.width ? screen.getDisplayNearestPoint({ x: b.x, y: b.y }) : screen.getPrimaryDisplay()).workArea;
+  let x, y, dir = 1; // dir: direction the window slides in from (1 = from below)
+  if (!b.width) { x = wa.x + wa.width - W - MARGIN; y = wa.y + wa.height - H - MARGIN; }
+  else {
+    x = Math.round(b.x + b.width / 2 - W / 2);
+    x = Math.max(wa.x + MARGIN, Math.min(x, wa.x + wa.width - W - MARGIN));
+    if (b.y > wa.y + wa.height / 2) y = Math.min(wa.y + wa.height, b.y) - H - MARGIN; // clear of the taskbar
+    else { y = Math.max(wa.y, b.y + b.height) + MARGIN; dir = -1; }
+  }
+  return { x, y, dir };
+}
+
+// Quick open/close animation: slide + fade (native window opacity)
+const ease = (t) => 1 - Math.pow(1 - t, 3);
+function animate(ms, step, done) {
+  clearInterval(anim); const t0 = Date.now();
+  anim = setInterval(() => {
+    const t = Math.min(1, (Date.now() - t0) / ms);
+    step(t);
+    if (t >= 1) { clearInterval(anim); anim = null; if (done) done(); }
+  }, 12);
+}
+const put = (dy) => win.setBounds({ x: base.x, y: Math.round(base.y + dy), width: W, height: H });
+function showWindow() {
+  if (!win) return;
+  if (inTaskbar()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); return; }
+  if (shown) { win.focus(); return; }
+  base = place(); shown = true;
+  win.setOpacity(0); put(base.dir * 14); win.show(); win.focus(); win.webContents.send('vis', true);
+  animate(170, (t) => { const e = ease(t); win.setOpacity(e); put(base.dir * 14 * (1 - e)); });
+}
+function closeWindow() {
+  if (inTaskbar() || !shown) return; // in taskbar mode the window stays where it is
+  shown = false; lastHide = Date.now();
+  animate(130, (t) => { const e = ease(t); win.setOpacity(1 - e); put(base.dir * 10 * e); }, () => { win.hide(); win.setOpacity(1); win.webContents.send('vis', false); });
+}
+
+function positionTaskbar() { // last position if it is still on a screen, otherwise centred
+  const wa = screen.getPrimaryDisplay().workArea;
+  let { x, y } = cfg.pos || {};
+  const ok = Number.isFinite(x) && Number.isFinite(y) && screen.getAllDisplays().some((d) => x >= d.bounds.x - 50 && x < d.bounds.x + d.bounds.width - 50 && y >= d.bounds.y && y < d.bounds.y + d.bounds.height - 50);
+  if (!ok) { x = Math.round(wa.x + (wa.width - W) / 2); y = Math.round(wa.y + (wa.height - H) / 2); }
+  win.setBounds({ x, y, width: W, height: H });
+}
+// switching between the tray pop-up and a normal taskbar window, without reloading the page (the music keeps playing)
+function applyMode() {
+  if (!win) return;
+  clearInterval(anim); win.setOpacity(1);
+  win.setMinimizable(inTaskbar()); win.setSkipTaskbar(!inTaskbar()); win.setAlwaysOnTop(!inTaskbar());
+  if (inTaskbar()) {
+    if (tray) { tray.destroy(); tray = null; }
+    shown = true; positionTaskbar(); win.show(); win.focus(); win.webContents.send('vis', true);
+  } else {
+    if (!tray) createTray();
+    shown = true; base = place(); put(0); win.show(); win.focus(); win.webContents.send('vis', true); // pop-up again, above the tray icon
+  }
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: W, height: H, useContentSize: true, show: false, frame: false, resizable: false, maximizable: false,
+    minimizable: inTaskbar(), fullscreenable: false, skipTaskbar: !inTaskbar(), alwaysOnTop: !inTaskbar(),
+    backgroundColor: '#000000', title: 'MuTray',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false, spellcheck: false, zoomFactor: W / 360 }
+  });
+  win.removeMenu();
+  win.webContents.once('did-finish-load', () => {
+    if (inTaskbar()) { shown = true; positionTaskbar(); win.show(); win.webContents.send('vis', true); }
+    else win.webContents.send('vis', false); // starts hidden in the tray
+  });
+  win.loadFile('index.html');
+  win.on('blur', () => { if (!busy) closeWindow(); });
+  win.on('close', (e) => {
+    if (quitting) return;
+    e.preventDefault();
+    if (inTaskbar()) { quitting = true; popup.hideNow(); app.quit(); } else closeWindow();
+  });
+  win.on('minimize', () => { if (inTaskbar()) { shown = false; win.webContents.send('vis', false); } }); // minimized = hidden (pop-ups work)
+  win.on('restore', () => { if (inTaskbar()) { shown = true; win.webContents.send('vis', true); } });
+  win.on('moved', () => { if (inTaskbar() && !win.isMinimized()) { const [x, y] = win.getPosition(); cfg.pos = { x, y }; saveCfg(); } });
+}
+
+function trayWindow() { if (shown) closeWindow(); else if (Date.now() - lastHide > 300) showWindow(); }
+function trayToggle() { win.webContents.send('toggle'); } // play / pause
+function createTray() {
+  try {
+    tray = new Tray(icon('paused'));
+    tray.setToolTip('MuTray');
+    tray.on('click', () => (cfg.swapClicks ? trayWindow() : trayToggle()));
+    tray.on('right-click', () => (cfg.swapClicks ? trayToggle() : trayWindow()));
+  } catch (e) { console.error('tray', e); tray = null; }
+}
+
+/* ---------- IPC ---------- */
+ipcMain.handle('get-library', () => {
+  const l = readLib();
+  if (l.folder) return l;
+  try { // first run after the rename: reuse the folder chosen in the old version
+    const old = JSON.parse(fs.readFileSync(path.join(app.getPath('appData'), 'Music Tray', 'library.json'), 'utf8'));
+    if (old.folder) return scan(old.folder);
+  } catch {}
+  return l;
+});
+ipcMain.handle('choose-folder', async () => {
+  busy = true;
+  try {
+    const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'Choose your music folder' });
+    if (r.canceled || !r.filePaths[0]) return null;
+    return await scan(r.filePaths[0]);
+  } finally { busy = false; win.focus(); }
+});
+ipcMain.handle('rescan', async () => { const { folder } = readLib(); return folder ? scan(folder) : null; });
+function toDataUrl(buf, fmt) {
+  const img = nativeImage.createFromBuffer(buf);
+  if (img.isEmpty()) return `data:${fmt};base64,${buf.toString('base64')}`;
+  const { width } = img.getSize();
+  const small = width > 480 ? img.resize({ width: 480, quality: 'good' }) : img;
+  return 'data:image/jpeg;base64,' + small.toJPEG(82).toString('base64');
+}
+ipcMain.handle('cover', async (_e, file) => {
+  try {
+    const mt = await mm.parseFile(file, { skipCovers: false, duration: false });
+    const pic = mm.selectCover(mt.common.picture);
+    if (pic) return toDataUrl(Buffer.from(pic.data), pic.format);
+  } catch {}
+  // no embedded cover: look for cover.jpg / folder.jpg ... next to the file
+  const dir = path.dirname(file);
+  for (const n of ['cover', 'folder', 'front', 'album', 'albumart']) {
+    for (const e of ['.jpg', '.jpeg', '.png']) {
+      try { return toDataUrl(fs.readFileSync(path.join(dir, n + e)), 'image/jpeg'); } catch {}
+    }
+  }
+  return null;
+});
+ipcMain.handle('audio-data', async (_e, file) => {
+  try {
+    if ((await fs.promises.stat(file)).size > 250 * 1024 * 1024) return null;
+    return await fs.promises.readFile(file);
+  } catch { return null; }
+});
+ipcMain.handle('read-tags', (_e, file) => { try { return readTags(file); } catch (e) { return { error: e.message }; } });
+ipcMain.handle('pick-image', async () => {
+  busy = true; // the window must not close while the file dialog has the focus
+  try {
+    const r = await dialog.showOpenDialog(win, { title: 'Choose a cover image', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png'] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const img = nativeImage.createFromPath(r.filePaths[0]);
+    if (img.isEmpty()) return { error: 'This image could not be read.' };
+    return { path: r.filePaths[0], preview: img.resize({ width: 160 }).toDataURL() };
+  } finally { busy = false; if (win) win.focus(); }
+});
+function coverBytes(p) { // large images are scaled down to keep the audio files small
+  const buf = fs.readFileSync(p), img = nativeImage.createFromBuffer(buf);
+  if (!img.isEmpty() && img.getSize().width > 1200) return { bytes: img.resize({ width: 1200, quality: 'best' }).toJPEG(90), mime: 'image/jpeg' };
+  return { bytes: buf, mime: path.extname(p).toLowerCase() === '.png' ? 'image/png' : 'image/jpeg' };
+}
+// files: paths; changes: only the tag fields to change; cover: { path } | { remove: true } | null
+ipcMain.handle('write-tags-batch', async (_e, files, changes, cover) => {
+  let cv = null;
+  try { if (cover && cover.remove) cv = { remove: true }; else if (cover && cover.path) cv = coverBytes(cover.path); }
+  catch (e) { return { error: 'Could not read the cover image: ' + e.message }; }
+  const lib = readLib(), tracks = [], errors = [];
+  for (const file of files) {
+    try {
+      const t = applyTags(file, changes || {}, cv);
+      const nt = { file, title: t.title || path.basename(file, path.extname(file)), artist: t.albumArtist || t.artist || 'Unknown artist',
+        album: t.album || 'Unknown album', track: t.track || 0, disc: t.disc || 1, year: t.year || 0 }; // same shape as the scan
+      const i = lib.tracks.findIndex((x) => x.file === file); if (i >= 0) lib.tracks[i] = nt;
+      tracks.push(nt);
+    } catch (e) { errors.push(path.basename(file) + ': ' + e.message); }
+    await new Promise((r) => setImmediate(r)); // stay responsive on big albums
+  }
+  if (tracks.length) writeLib(lib);
+  return { tracks, errors };
+});
+ipcMain.on('settings', (_e, s) => {
+  const prev = cfg.mode; cfg = Object.assign(cfg, s); saveCfg();
+  if (!cfg.popupSec) popup.hideNow();
+  if (cfg.mode !== prev) applyMode();
+});
+ipcMain.on('win-min', () => { if (win) win.minimize(); });
+ipcMain.on('track-changed', (_e, d) => { if (cfg.popupSec > 0 && !shown) { try { popup.show(d, cfg.popupSec); } catch (e) { console.error('popup', e); } } }); // only while the window is closed
+ipcMain.on('state', (_e, s) => {
+  if (!tray) return; // taskbar mode: no tray icon
+  // s.icon = cover + play/pause badge drawn by the page; otherwise the plain round icon
+  const img = s.icon ? nativeImage.createFromDataURL(s.icon).resize({ width: 32, height: 32, quality: 'best' }) : null;
+  tray.setImage(img || icon(s.playing ? 'playing' : 'paused'));
+  tray.setToolTip(s.title ? `${s.title} — ${s.artist}` : 'MuTray');
+});
+ipcMain.on('show-window', showWindow);
+ipcMain.on('quit', () => { quitting = true; popup.hideNow(); app.quit(); });
+
+app.whenReady().then(() => { loadCfg(); createWindow(); if (!inTaskbar()) createTray(); });
+app.on('window-all-closed', () => {});
+app.on('before-quit', () => { quitting = true; });
+
+// test hook (never set in normal use)
+if (process.env.MUTRAY_TEST) global.__mutray = { win: () => win, tray: () => tray, cfg: () => cfg, shown: () => shown, showWindow, closeWindow, applyMode };

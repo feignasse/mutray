@@ -1,0 +1,41 @@
+{
+  "name": "mutray",
+  "version": "1.0.0",
+  "description": "MuTray - tray music player",
+  "main": "main.js",
+  "author": "music tray",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "local.mutray",
+    "productName": "MuTray",
+    "artifactName": "MuTray.exe",
+    "files": [
+      "main.js",
+      "preload.js",
+      "tags.js",
+      "popup.js",
+      "popup.html",
+      "popup-preload.js",
+      "index.html",
+      "package.json",
+      "logo.png",
+      "trayicons/*.png"
+    ],
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false,
+      "icon": "build/icon.ico"
+    }
+  },
+  "dependencies": {
+    "music-metadata": "^7.14.0",
+    "node-taglib-sharp": "^6.0.3"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  }
+}

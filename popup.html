@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>MuTray</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--bg,#000);color:var(--fg,#fff);font:13px/1.3 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;box-shadow:inset 0 0 0 1px var(--surface,#222);user-select:none}
+.cv{width:56px;height:56px;border-radius:10px;flex:none;background:var(--surface,#222) center/cover no-repeat;display:grid;place-items:center;font-size:24px;color:var(--muted,#aaa)}
+.tx{min-width:0;flex:1}
+.k{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--accent,#fc5)}
+b,span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+b{font-size:14px;font-weight:650}
+span{color:var(--muted,#aaa)}
+</style></head>
+<body>
+<div class="cv" id="cv"></div>
+<div class="tx"><div class="k">Now playing</div><b id="t"></b><span id="a"></span></div>
+<script>
+window.popup.onData((d) => {
+  const r = document.documentElement.style;
+  r.setProperty('--bg', d.bg); r.setProperty('--surface', d.surface); r.setProperty('--fg', d.fg); r.setProperty('--muted', d.muted); r.setProperty('--accent', d.accent);
+  document.getElementById('t').textContent = d.title; document.getElementById('a').textContent = d.artist;
+  document.getElementById('cv').style.backgroundImage = d.cover ? 'url(' + d.cover + ')' : 'none';
+  document.getElementById('cv').textContent = d.cover ? '' : '\u266A';
+});
+</script>
+</body></html>

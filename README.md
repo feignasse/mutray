@@ -1,27 +1,40 @@
-# MuTray (version Tauri / Rust)
+# MuTray
 
-Lecteur de musique dans la zone de notification de Windows : liste d'artistes → albums, onglet lecture avec pulsation sur le rythme, onglet « Sound » (tempo, pitch, delay, reverb, égaliseur). Formats : mp3, m4a, opus.
+Lecteur de musique pour Windows (Electron). Il vit dans la zone de notification ou dans la barre des tâches, lit les mp3, m4a et opus, et s'organise en artistes → albums.
 
-- **Clic gauche** sur l'icône : lecture / pause
-- **Clic droit** : ouvre / ferme la fenêtre
+## Fonctions
 
-## Obtenir le .exe (sans rien installer)
+- **Library** : artistes → albums → morceaux, défilement réglable, clic droit pour modifier les métadonnées (morceau ou album entier, cover comprise)
+- **Player** : cover plein cadre, fond flou, pulsation sur le rythme, aperçu du morceau suivant au survol de Next
+- **Sound** : tempo, pitch, delay, reverb, spread stéréo, égaliseur 10 bandes avec presets, knob de bass boost
+- **Settings** : thèmes Dark / Light / Cover (couleurs de la pochette), normalisation du gain, tray ou barre des tâches, inversion des clics, pop-up de changement de morceau
+- Icône de notification : clic gauche = lecture / pause, clic droit = fenêtre (inversable)
 
-Le .exe est compilé automatiquement par GitHub :
+## Obtenir le .exe sans rien installer
 
-1. Envoyez tous les fichiers de ce dossier dans le repo (voir plus bas).
-2. Ouvrez l'onglet **Actions** du repo : le workflow **Build MuTray** démarre tout seul (≈ 5 à 10 min la première fois).
-3. Quand la pastille devient verte, cliquez sur l'exécution, puis en bas, dans **Artifacts**, sur **MuTray** : vous téléchargez un zip qui contient `MuTray.exe`.
+Le .exe est compilé par GitHub à chaque modification :
 
-Pour relancer une compilation sans rien modifier : Actions → Build MuTray → **Run workflow**.
+1. Onglet **Actions** → dernière exécution **Build MuTray** (pastille verte).
+2. En bas, dans **Artifacts**, cliquez sur **MuTray** : vous téléchargez un zip qui contient `MuTray.exe`.
 
-## Prérequis
+Pour relancer une compilation sans rien changer : Actions → Build MuTray → **Run workflow**.
 
-Windows 10/11 avec WebView2 (déjà installé sur Windows 11).
+## Sur son PC (développement)
+
+```
+npm install
+npm start          # lance l'application
+npm run dist       # fabrique dist/MuTray.exe
+```
 
 ## Structure
 
-- `src/index.html` : l'interface (HTML/CSS/JS)
-- `src-tauri/src/main.rs` : la partie Rust (icône de notification, fenêtre, analyse du dossier de musique, covers)
-- `src-tauri/tauri.conf.json` : réglages de la fenêtre
-- `.github/workflows/build.yml` : la compilation automatique
+| Fichier | Rôle |
+|---|---|
+| `main.js` | programme principal : fenêtre, icône de notification, bibliothèque, tags, pop-up |
+| `index.html` | toute l'interface et le moteur audio (Web Audio) |
+| `preload.js` | pont entre l'interface et le programme principal |
+| `tags.js` | lecture et écriture des tags et des covers (node-taglib-sharp) |
+| `popup.js`, `popup.html`, `popup-preload.js` | pop-up « Now playing » |
+| `trayicons/`, `logo.png`, `build/icon.ico` | icônes |
+| `.github/workflows/build.yml` | compilation automatique du .exe |
