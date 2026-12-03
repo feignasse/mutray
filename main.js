@@ -13,7 +13,7 @@ app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess
 
 const EXT = new Set(['.mp3', '.m4a', '.opus']);
 const W = 294, H = 457; // the 360x560 layout scaled by 0.8167 (zoom): one third less area, same proportions
-const MARGIN = 14;
+const MARGIN = 12; // the gap Windows keeps around its own flyouts
 let win, tray, quitting = false, busy = false, lastHide = 0;
 let anim = null, base = null, shown = false;
 let cfg = { swapClicks: false, popupSec: 0, mode: 'tray', pos: null }; // sent by the page (Settings); mode: 'tray' | 'taskbar'
@@ -63,18 +63,18 @@ async function scan(folder) {
 /* ---------- fenêtre et icône de notification ---------- */
 const icon = (n) => nativeImage.createFromPath(path.join(__dirname, 'trayicons', n + '.png')).resize({ width: 32, height: 32, quality: 'best' });
 
-function place() {
-  const b = tray.getBounds();
-  const wa = (b.width ? screen.getDisplayNearestPoint({ x: b.x, y: b.y }) : screen.getPrimaryDisplay()).workArea;
-  let x, y, dir = 1; // dir: direction the window slides in from (1 = from below)
-  if (!b.width) { x = wa.x + wa.width - W - MARGIN; y = wa.y + wa.height - H - MARGIN; }
-  else {
-    x = Math.round(b.x + b.width / 2 - W / 2);
-    x = Math.max(wa.x + MARGIN, Math.min(x, wa.x + wa.width - W - MARGIN));
-    if (b.y > wa.y + wa.height / 2) y = Math.min(wa.y + wa.height, b.y) - H - MARGIN; // clear of the taskbar
-    else { y = Math.max(wa.y, b.y + b.height) + MARGIN; dir = -1; }
-  }
+// Like the flyouts of the Windows taskbar (clock, volume...): against the edge of the screen, just above the taskbar
+function anchorFor(d) {
+  const wa = d.workArea, bd = d.bounds;
+  const bottom = wa.y + wa.height < bd.y + bd.height, top = wa.y > bd.y, left = wa.x > bd.x, right = wa.x + wa.width < bd.x + bd.width;
+  let x = wa.x + wa.width - W - MARGIN, y = wa.y + wa.height - H - MARGIN, dir = 1; // bottom-right corner of the free area
+  if (top && !bottom) { y = wa.y + MARGIN; dir = -1; }                              // taskbar on top: top-right corner
+  else if (left && !right && !bottom) x = wa.x + MARGIN;                            // taskbar on the left: bottom-left corner
   return { x, y, dir };
+}
+function place() {
+  const b = tray ? tray.getBounds() : { width: 0 };
+  return anchorFor(b.width ? screen.getDisplayNearestPoint({ x: b.x, y: b.y }) : screen.getPrimaryDisplay());
 }
 
 // Quick open/close animation: slide + fade (native window opacity)
@@ -127,7 +127,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: W, height: H, useContentSize: true, show: false, frame: false, resizable: false, maximizable: false,
     minimizable: inTaskbar(), fullscreenable: false, skipTaskbar: !inTaskbar(), alwaysOnTop: !inTaskbar(),
-    backgroundColor: '#000000', title: 'MuTray',
+    backgroundColor: '#000000', title: 'MuTray', icon: path.join(__dirname, 'logo-256.png'), // taskbar button / Alt+Tab
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false, spellcheck: false, zoomFactor: W / 360 }
   });
   win.removeMenu();
@@ -262,4 +262,4 @@ app.on('window-all-closed', () => {});
 app.on('before-quit', () => { quitting = true; });
 
 // test hook (never set in normal use)
-if (process.env.MUTRAY_TEST) global.__mutray = { win: () => win, tray: () => tray, cfg: () => cfg, shown: () => shown, showWindow, closeWindow, applyMode };
+if (process.env.MUTRAY_TEST) global.__mutray = { anchorFor, win: () => win, tray: () => tray, cfg: () => cfg, shown: () => shown, showWindow, closeWindow, applyMode };

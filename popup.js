@@ -2,7 +2,7 @@
 const { BrowserWindow, screen } = require('electron');
 const path = require('path');
 
-const W = 300, H = 76, MARGIN = 14;
+const W = 300, H = 76, MARGIN = 12;
 let win = null, hideTimer = null, anim = null, closing = false;
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 

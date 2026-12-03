@@ -85,7 +85,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 
 /* Navigation */
 nav{display:flex;justify-content:center;background:var(--surface);padding:4px 10px 6px;gap:8px}
-nav button{flex:none;width:52px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 0 4px;border-radius:12px;color:var(--muted);font-size:11px;transition:background-color .15s,color .15s}
+nav button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 0 4px;border-radius:12px;color:var(--muted);font-size:11px;transition:background-color .15s,color .15s}
 nav button svg{font-size:21px}
 nav button.on{color:var(--accent-text);background:var(--surface2)}
 
@@ -197,14 +197,13 @@ select option,select optgroup{background:var(--surface);color:var(--text)}
 .savebox input{flex:1}
 .gainrow{display:flex;align-items:center;gap:10px}
 .gainrow .fxrow{flex:1;min-width:0}
-.knobbox{display:flex;flex-direction:column;align-items:center;flex:none;font-size:10px;color:var(--muted)}
-.knobbox output{color:var(--accent-text)}
-.knob{width:44px;height:44px;cursor:ns-resize;touch-action:none;border-radius:50%}
+.knobbox{display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px 0 4px}
+.knobbox output{color:var(--accent-text);font-size:12px;font-variant-numeric:tabular-nums}
+.knob{width:60px;height:60px;cursor:ns-resize;touch-action:none;border-radius:50%}
 .knob svg{width:100%;height:100%}
 .knob:focus-visible{outline:2px solid var(--accent-text);outline-offset:1px}
 
 /* v4 */
-nav button#t-lib,nav button#t-play{width:104px}
 .seg{display:inline-flex;background:var(--surface);border-radius:999px;padding:2px;gap:2px;flex:none}
 .seg button{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;color:var(--muted)}
 .seg button.on{background:var(--accent);color:var(--accent-ink)}
@@ -220,8 +219,6 @@ nav button#t-lib,nav button#t-play{width:104px}
 .cbtns small{flex-basis:100%;font-size:11px;color:var(--muted)}
 .fields input::placeholder{color:var(--muted);opacity:.7}
 
-.opt.stack{flex-direction:column;align-items:stretch;gap:6px}
-.opt.stack .seg{align-self:flex-start}
 .ctx{position:fixed;z-index:60;min-width:160px;background:var(--surface);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.45);padding:4px}
 .ctx[hidden]{display:none}
 .ctx button{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border-radius:7px;font-size:12px;color:var(--text);text-align:left}
@@ -237,7 +234,36 @@ body.taskbar .titlebar{display:flex}
 .titlebar button{-webkit-app-region:no-drag;width:34px;height:22px;border-radius:6px;display:grid;place-items:center;color:var(--muted);font-size:14px}
 .titlebar button:hover{background:var(--surface2);color:var(--text)}
 #tbClose:hover{background:#c42b1c;color:#fff}
-:where(:root[data-theme=cover]) *{transition:background-color .45s,color .45s,border-color .45s}
+@property --bg{syntax:'<color>';inherits:true;initial-value:#17131f}
+@property --surface{syntax:'<color>';inherits:true;initial-value:#221c2e}
+@property --surface2{syntax:'<color>';inherits:true;initial-value:#2d2540}
+@property --text{syntax:'<color>';inherits:true;initial-value:#f3eee6}
+@property --muted{syntax:'<color>';inherits:true;initial-value:#9d99aa}
+@property --accent{syntax:'<color>';inherits:true;initial-value:#ffc857}
+@property --accent-ink{syntax:'<color>';inherits:true;initial-value:#2a1d00}
+@property --accent-text{syntax:'<color>';inherits:true;initial-value:#ffc857}
+:root{transition:--bg .45s,--surface .45s,--surface2 .45s,--text .45s,--muted .45s,--accent .45s,--accent-ink .45s,--accent-text .45s} /* one transition on the root: every colour follows smoothly, without chained transitions on inherited text colours */
+
+/* v8: settings = label on the left, control always on the right; spinning disc */
+.opt{gap:12px;padding:7px 0}
+.opt > span:first-child{flex:1;min-width:0}
+.opt .seg,.opt .tog,.opt .sbtn,.opt .ctl{flex:none}
+.opt small{overflow-wrap:anywhere}
+#folderPath{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl{display:flex;align-items:center;gap:6px}
+.ctl input[type=range]{width:96px}
+.ctl output{width:34px;text-align:right;color:var(--accent-text);font-variant-numeric:tabular-nums;font-size:12px}
+.sbtn.sm{flex-direction:row;gap:6px;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:600}
+.sbtn.sm svg{font-size:15px}
+.seg button{padding:3px 9px}
+.stage{flex:1;min-height:120px;width:100%;position:relative;overflow:hidden}
+.stage .cover{position:absolute;inset:0;min-height:0}
+.discimg{position:absolute;inset:0;margin:auto;height:92%;max-width:92%;aspect-ratio:1/1;border-radius:50%;box-shadow:0 0 0 1px var(--surface2),0 8px 26px rgba(0,0,0,.45);animation:spin 5s linear infinite;animation-play-state:paused}
+.discimg[hidden]{display:none}
+.stage.discmode .cover{background:var(--surface)!important;font-size:0} /* slightly different from the page, so a black disc keeps its silhouette in every theme */
+.thumb.round{border-radius:50%;animation:spin 5s linear infinite;animation-play-state:paused}
+@keyframes spin{to{transform:rotate(360deg)}}
+body.playing:not(.still) .discimg,body.playing:not(.still) .thumb.round{animation-play-state:running}
 </style>
 </head>
 <body>
@@ -252,7 +278,7 @@ body.taskbar .titlebar{display:flex}
   </section>
 
   <section class="view" id="v-play">
-    <div class="cover" id="cover">♪</div>
+    <div class="stage" id="stage"><div class="cover" id="cover">♪</div><img class="discimg" id="disc" alt="" hidden></div>
     <div class="panel">
       <div class="now"><div class="nowrow"><h2 id="title">Nothing playing</h2></div><p id="sub">Pick a track in your library</p></div>
       <div class="seek"><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position"><div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div></div>
@@ -275,24 +301,24 @@ body.taskbar .titlebar{display:flex}
     <div class="head"><h1>Settings</h1></div>
     <div class="setlist">
       <div class="sec"><span>Application</span></div>
-      <button class="sbtn wide" id="quit" title="Quit MuTray"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round"><path d="M12 3v8"/><path d="M6.86 6.37A8 8 0 1 0 17.14 6.37"/></svg><span>Quit MuTray</span></button>
+      <div class="opt"><span>Quit MuTray<small>Closes the player and stops the music</small></span><button class="sbtn sm" id="quit" title="Quit MuTray"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round"><path d="M12 3v8"/><path d="M6.86 6.37A8 8 0 1 0 17.14 6.37"/></svg><span>Quit</span></button></div>
 
       <div class="sec"><span>Library</span></div>
-      <div class="setbtns two">
-        <button class="sbtn" id="folder" title="Choose music folder"><svg viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg><span>Music folder</span></button>
-        <button class="sbtn" id="rescan" title="Rescan library"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg><span>Rescan</span></button>
-      </div>
-      <label class="fxrow"><span>List scroll speed</span><output id="o-scroll"></output><input type="range" id="scrollSpeed" min="20" max="100" step="5"></label>
+      <div class="opt"><span>Music folder<small id="folderPath">No folder chosen yet</small></span><button class="sbtn sm" id="folder" title="Choose music folder"><svg viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg><span>Choose</span></button></div>
+      <div class="opt"><span>Rescan library<small>After adding or moving files</small></span><button class="sbtn sm" id="rescan" title="Rescan library"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg><span>Rescan</span></button></div>
+      <div class="opt"><span>Sort albums by</span><div class="seg" data-seg="sortAlbums"><button data-v="name">Name</button><button data-v="year">Year</button></div></div>
+      <div class="opt"><span>Sort tracks by</span><div class="seg" data-seg="sortTracks"><button data-v="track">Track</button><button data-v="name">Name</button></div></div>
+      <div class="opt"><span>List scroll speed</span><div class="ctl"><input type="range" id="scrollSpeed" min="20" max="100" step="5" aria-label="List scroll speed"><output id="o-scroll"></output></div></div>
       <div class="opt"><span>Auto-scroll on expand<small>Scrolls the opened artist or album to the top</small></span><button class="tog" data-opt="autoScroll"></button></div>
 
       <div class="sec"><span>Appearance</span></div>
-      <div class="opt stack"><span>Theme<small>Cover: the colours follow the playing track's cover</small></span><div class="seg" data-seg="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button><button data-v="cover">Cover</button></div></div>
+      <div class="opt"><span>Theme<small>Cover: the colours follow the playing track's cover</small></span><div class="seg" data-seg="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button><button data-v="cover">Cover</button></div></div>
 
       <div class="sec"><span>Playback</span></div>
-      <div class="opt stack"><span>Gain normalization<small>Evens out the volume between tracks</small></span><div class="seg" data-seg="normMode"><button data-v="off">Off</button><button data-v="normal">Normal</button><button data-v="strong">Strong</button><button data-v="max">Max</button></div></div>
+      <div class="opt"><span>Gain normalization<small>Evens out the volume between tracks</small></span><div class="seg" data-seg="normMode"><button data-v="off">Off</button><button data-v="normal">Normal</button><button data-v="strong">Strong</button><button data-v="max">Max</button></div></div>
 
       <div class="sec"><span>Window</span></div>
-      <div class="opt stack"><span>Show the app in<small>Tray: opens from the notification icon. Taskbar: a normal window</small></span><div class="seg" data-seg="mode"><button data-v="tray">Tray</button><button data-v="taskbar">Taskbar</button></div></div>
+      <div class="opt"><span>Show the app in<small>Tray: opens from the notification icon. Taskbar: a normal window</small></span><div class="seg" data-seg="mode"><button data-v="tray">Tray</button><button data-v="taskbar">Taskbar</button></div></div>
       <div class="opt" id="swapRow"><span>Swap mouse buttons<small>Left click opens the window, right click plays / pauses</small></span><button class="tog" data-opt="swapClicks"></button></div>
       <div class="opt"><span>Track pop-up<small>Shown when a track starts while the window is closed or minimized</small></span><div class="seg" data-seg="popupSec"><button data-v="0">Off</button><button data-v="1">1 s</button><button data-v="2">2 s</button><button data-v="3">3 s</button></div></div>
     </div>
@@ -444,7 +470,7 @@ const $ = (s) => document.querySelector(s);
 const audio = $('#audio');
 let uiHidden = false; // set by the main process: true while the window is closed to the tray
 const isHidden = () => document.hidden || uiHidden;
-const ST_DEFAULT = { autoScroll: false, norm: false, normLevel: 'strong', scroll: 50, swapClicks: false, popupSec: 0, mode: 'tray' };
+const ST_DEFAULT = { autoScroll: false, norm: false, normLevel: 'strong', scroll: 50, swapClicks: false, popupSec: 0, mode: 'tray', sortAlbums: 'name', sortTracks: 'track' };
 let coverImg = null, coverThemeActive = false; // declared early: the theme code below may run before the player code
 let st = Object.assign({}, ST_DEFAULT);
 try { Object.assign(st, JSON.parse(localStorage.getItem('settings') || '{}')); } catch {}
@@ -622,13 +648,20 @@ function buildTree() {
   const cmp = (a, b) => a.localeCompare(b, 'en', { sensitivity: 'base', numeric: true });
   tree = [...byArtist.keys()].sort(cmp).map((name) => ({
     name,
-    albums: [...byArtist.get(name).entries()].sort((a, b) => cmp(a[0], b[0])).map(([an, tr]) => {
-      tr.sort((x, y) => x.disc - y.disc || x.track - y.track || cmp(x.title, y.title));
+    albums: [...byArtist.get(name).entries()].map(([an, tr]) => {
+      if (st.sortTracks === 'name') tr.sort((x, y) => cmp(x.title, y.title) || x.disc - y.disc || x.track - y.track);
+      else tr.sort((x, y) => x.disc - y.disc || x.track - y.track || cmp(x.title, y.title));
       return { name: an, year: Math.max(...tr.map((t) => t.year)), tracks: tr };
-    })
+    }).sort((a, b) => st.sortAlbums === 'year'
+      ? ((a.year || 9999) - (b.year || 9999)) || cmp(a.name, b.name)  // oldest first, albums without a year last
+      : cmp(a.name, b.name))
   }));
 }
 
+function resort() { // new sort order: rebuild the lists (the queue keeps playing)
+  if (!lib.tracks.length) return;
+  const sc = $('#list').scrollTop; buildTree(); renderLib(); $('#list').scrollTop = sc;
+}
 function renderLib() {
   const list = $('#list');
   if (!tree.length) {
@@ -697,14 +730,65 @@ $('#list').addEventListener('wheel', (e) => { // slower than the default step; t
 
 /* ---------- playback ---------- */
 let loadToken = 0, curUrl = null;
+/* ---------- round cover (CD / vinyl on a plain background): cropped to the disc, which spins while the music plays ---------- */
+function detectDisc(im) { // returns { cx, cy, r, q, ox, oy } (fractions of the centred square of the cover) or null
+  const N = 96, c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  const q = Math.min(im.naturalWidth, im.naturalHeight), ox = (im.naturalWidth - q) / 2, oy = (im.naturalHeight - q) / 2;
+  g.drawImage(im, ox, oy, q, q, 0, 0, N, N);
+  const d = g.getImageData(0, 0, N, N).data; c.width = 0;
+  const px = (x, y) => { x = Math.max(0, Math.min(N - 1, Math.round(x))); y = Math.max(0, Math.min(N - 1, Math.round(y))); const i = (y * N + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  // 1. the four corners (outside any inscribed circle) must be a plain, uniform background
+  const K = 10, corners = [[0, 0], [N - K, 0], [0, N - K], [N - K, N - K]].map(([x0, y0]) => {
+    const m = [0, 0, 0]; let n = 0;
+    for (let y = y0; y < y0 + K; y++) for (let x = x0; x < x0 + K; x++) { const p = px(x, y); m[0] += p[0]; m[1] += p[1]; m[2] += p[2]; n++; }
+    const mean = m.map((v) => v / n); let sd = 0;
+    for (let y = y0; y < y0 + K; y++) for (let x = x0; x < x0 + K; x++) sd = Math.max(sd, dist(px(x, y), mean));
+    return { mean, sd };
+  });
+  const bg = [0, 1, 2].map((k) => corners.reduce((p, c2) => p + c2.mean[k], 0) / 4);
+  if (corners.some((c2) => c2.sd > 40 || dist(c2.mean, bg) > 36)) return null;
+  // 2. a circle that takes up most of the cover, with a clear edge (disc inside, background outside) all around it
+  let best = null;
+  for (let R = 0.34 * N; R <= 0.5 * N; R += 1) {
+    for (let dx = -5; dx <= 5; dx += 2.5) for (let dy = -5; dy <= 5; dy += 2.5) {
+      const cx = N / 2 + dx, cy = N / 2 + dy;
+      if (cx - R < -3 || cx + R > N + 3 || cy - R < -3 || cy + R > N + 3) continue;
+      let hits = 0;
+      for (let a = 0; a < 72; a++) {
+        const t = a * Math.PI / 36, ux = Math.cos(t), uy = Math.sin(t);
+        const inn = px(cx + ux * (R - 3), cy + uy * (R - 3)), out = px(cx + ux * (R + 3), cy + uy * (R + 3));
+        if (dist(inn, out) >= 16 && dist(out, bg) < 50) hits++;
+      }
+      if (!best || hits > best.hits) best = { hits, cx, cy, R };
+    }
+  }
+  if (!best || best.hits / 72 < 0.72) return null;
+  return { cx: best.cx / N, cy: best.cy / N, r: (best.R - 1.5) / N, q, ox, oy }; // 1.5 px inside the edge: no fringe
+}
+function discImage(im, dd) { // the disc alone, on a transparent background
+  const S = 480, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'); g.beginPath(); g.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); g.clip();
+  g.drawImage(im, dd.ox + (dd.cx - dd.r) * dd.q, dd.oy + (dd.cy - dd.r) * dd.q, 2 * dd.r * dd.q, 2 * dd.r * dd.q, 0, 0, S, S);
+  return c.toDataURL('image/webp', 0.9);
+}
+function clearDisc() { $('#stage').classList.remove('discmode'); $('#disc').hidden = true; $('#mthumb').classList.remove('round'); }
+function applyDisc(im) {
+  let dd = null; try { dd = detectDisc(im); } catch {}
+  if (!dd) { clearDisc(); return; }
+  const url = discImage(im, dd);
+  $('#disc').src = url; $('#disc').hidden = false; $('#stage').classList.add('discmode');
+  $('#mthumb').style.cssText = 'background-image:url(' + url + ')'; $('#mthumb').textContent = ''; $('#mthumb').classList.add('round');
+}
 function showCover(t) { // big cover, mini-player thumbnail, tray icon, blurred panel and accent colour
-  coverImg = null; $('#v-play').style.removeProperty('--blur-bg');
+  coverImg = null; $('#v-play').style.removeProperty('--blur-bg'); clearDisc();
   setCover($('#cover'), t, true); setCover($('#mthumb'), t, false);
   getCover(t).then((u) => {
     if (queue[qi] !== t) return;
     if (!u) { refreshCoverTheme(); applyAccent(); return; } // no cover: the Cover theme falls back to the default colours
     const im = new Image();
-    im.onload = () => { if (queue[qi] === t) { coverImg = im; setPanelBg(im); refreshCoverTheme(); applyAccent(); report(); } }; // tray icon = this cover
+    im.onload = () => { if (queue[qi] === t) { coverImg = im; setPanelBg(im); applyDisc(im); refreshCoverTheme(); applyAccent(); report(); } }; // tray icon = this cover
     im.src = u;
   });
   getCover(t).then((u) => (u ? dominant(u) : null)).then((c) => { if (queue[qi] === t) { accentBase = c; applyAccent(); } });
@@ -714,7 +798,7 @@ function startQueue(tracks, i) { queue = tracks.slice(); load(i, true); }
 async function load(i, play) {
   qi = i; const t = queue[qi]; if (!t) return;
   const my = ++loadToken;
-  shuffleNext = shuffle ? pickShuffle() : -1; if (!nextTip.hidden) showTip();
+  ensureShuffle(i); if (!nextTip.hidden) showTip();
   beat = null; token++; coverImg = null; $('#v-play').style.removeProperty('--blur-bg');
   $('#title').textContent = t.title;
   $('#sub').textContent = t.artist + ' — ' + t.album;
@@ -745,7 +829,7 @@ let preBusy = false;
 async function preNorm() { // measure the next tracks while the current one plays, so they start at the right level
   if (!st.norm || preBusy) return; preBusy = true;
   try {
-    const ids = shuffle ? [nextIdx()] : [qi + 1, qi + 2];
+    const ids = shuffle && shuffleOrder ? [shuffleOrder[shufPos + 1], shuffleOrder[shufPos + 2]] : [qi + 1, qi + 2];
     for (const i of ids) {
       const t = queue[i]; if (!t || normCache[t.file] !== undefined) continue;
       const u8 = await window.api.audioData(t.file); if (u8) await analyze(t, u8, 'norm');
@@ -763,19 +847,43 @@ function notifyTrack(t) { // pop-up when a track starts while the window is clos
     window.api.trackChanged({ title: t.title, artist: t.artist, cover: thumb, bg: v('--bg'), surface: v('--surface'), fg: v('--text'), muted: v('--muted'), accent: v('--accent'), ink: v('--accent-ink') });
   });
 }
-let shuffleNext = -1;
-function pickShuffle() { if (queue.length < 2) return -1; let i; do { i = Math.floor(Math.random() * queue.length); } while (i === qi); return i; }
+/* Shuffle without repeats: the whole queue is played once, in random order, before any title comes back */
+let shuffleOrder = null, shufPos = 0, shuffleQ = null, pendingOrder = null;
+function makeOrder(avoid, first) { // all indices in random order; `first` (if >= 0) comes first; otherwise the order never starts with `avoid`
+  const a = []; for (let k = 0; k < queue.length; k++) if (k !== first) a.push(k);
+  for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; }
+  if (first >= 0) a.unshift(first); else if (a.length > 1 && a[0] === avoid) [a[0], a[1]] = [a[1], a[0]];
+  return a;
+}
+function ensureShuffle(i) { // keeps the shuffled order in step with the track that is being loaded
+  if (!shuffle || queue.length < 2) { shuffleOrder = null; return; }
+  if (shuffleQ === queue && shuffleOrder) {
+    if (shuffleOrder[shufPos + 1] === i) { shufPos++; return; }                                  // next
+    if (shufPos > 0 && shuffleOrder[shufPos - 1] === i) { shufPos--; return; }                   // previous
+    if (pendingOrder && pendingOrder[0] === i) { shuffleOrder = pendingOrder; pendingOrder = null; shufPos = 0; return; } // new round
+    const k = shuffleOrder.indexOf(i); if (k >= 0) { shufPos = k; return; }
+  }
+  shuffleQ = queue; shuffleOrder = makeOrder(-1, i); shufPos = 0; pendingOrder = null; // new queue, or shuffle just switched on: current track first
+}
+function shuffleNextIdx() {
+  if (shufPos + 1 < shuffleOrder.length) return shuffleOrder[shufPos + 1];
+  if (!pendingOrder) pendingOrder = makeOrder(shuffleOrder[shufPos], -1);
+  return pendingOrder[0];
+}
 function nextIdx() { // track that the Next button would play
   if (!queue.length) return -1;
-  if (shuffle && queue.length > 1) return shuffleNext >= 0 ? shuffleNext : (shuffleNext = pickShuffle());
+  if (shuffle && queue.length > 1) { ensureShuffle(qi); return shuffleNextIdx(); }
   return qi + 1 >= queue.length ? 0 : qi + 1;
 }
 function next(auto) {
   if (!queue.length) return;
   if (auto && repeat === 2) { audio.currentTime = 0; audio.play(); return; }
   let i;
-  if (shuffle && queue.length > 1) i = nextIdx();
-  else { i = qi + 1; if (i >= queue.length) { if (repeat === 1 || !auto) i = 0; else { audio.pause(); return; } } }
+  if (shuffle && queue.length > 1) {
+    ensureShuffle(qi);
+    if (auto && shufPos + 1 >= shuffleOrder.length && repeat !== 1) { audio.pause(); return; } // every title has been played once
+    i = shuffleNextIdx();
+  } else { i = qi + 1; if (i >= queue.length) { if (repeat === 1 || !auto) i = 0; else { audio.pause(); return; } } }
   load(i, true);
 }
 const nextTip = $('#nextTip');
@@ -789,6 +897,7 @@ for (const ev of ['mouseleave', 'blur']) $('#next').addEventListener(ev, () => {
 function prev() {
   if (!queue.length) return;
   if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+  if (shuffle && queue.length > 1) { ensureShuffle(qi); if (shufPos > 0) load(shuffleOrder[shufPos - 1], true); else audio.currentTime = 0; return; } // back through what was played
   load((qi - 1 + queue.length) % queue.length, true);
 }
 const toggle = () => { if (!audio.src) { window.api.showWindow(); return; } audio.paused ? audio.play() : audio.pause(); };
@@ -824,7 +933,7 @@ $('#quit').onclick = () => window.api.quit();
 $('#pp').onclick = $('#mpp').onclick = (e) => { e.stopPropagation(); toggle(); };
 $('#next').onclick = () => next(false);
 $('#prev').onclick = prev;
-$('#shuffle').onclick = () => { shuffle = !shuffle; shuffleNext = shuffle ? pickShuffle() : -1; $('#shuffle').classList.toggle('active', shuffle); };
+$('#shuffle').onclick = () => { shuffle = !shuffle; shuffleOrder = null; if (shuffle && queue.length) ensureShuffle(qi); $('#shuffle').classList.toggle('active', shuffle); if (!nextTip.hidden) showTip(); };
 $('#repeat').onclick = () => { repeat = (repeat + 1) % 3; drawRepeat(); };
 function drawRepeat() { $('#repeat').innerHTML = repeat === 2 ? REP1 : REP; $('#repeat').classList.toggle('active', repeat > 0); }
 $('#vol').oninput = (e) => { audio.volume = e.target.value / 100; };
@@ -848,6 +957,7 @@ document.addEventListener('visibilitychange', () => { if (!isHidden()) onVisible
 window.api.onVis((v) => { uiHidden = !v; document.body.classList.toggle('still', !v); if (v) onVisible(); });
 audio.onloadedmetadata = () => { $('#dur').textContent = fmt(audio.duration); };
 audio.onplay = audio.onpause = () => {
+  document.body.classList.toggle('playing', !audio.paused);
   const h = audio.paused ? PLAY : PAUSE; $('#pp').innerHTML = h; $('#mpp').innerHTML = h; report(); startLoop();
 };
 audio.onended = () => next(true);
@@ -985,7 +1095,7 @@ try {
 const saveUserPresets = () => { try { localStorage.setItem('eqPresets', JSON.stringify(userPresets)); } catch {} };
 
 const FX_DEFAULT = { tempo: 100, pitch: 0, dMix: 0, dTime: 300, dFb: 35, rMix: 0, rSize: 2, spread: 100, gain: 0, bass: 0,
-  eq: zero10(), on: { tp: true, d: true, r: true, s: true, eq: true } };
+  eq: zero10(), on: { tp: true, d: true, r: true, s: true, eq: true, bass: true } };
 let fx = JSON.parse(JSON.stringify(FX_DEFAULT));
 try {
   const sv = JSON.parse(localStorage.getItem('fx') || '{}');
@@ -1084,7 +1194,7 @@ function applyPitch() {
 function applyEq() {
   if (!G) return; const on = fx.on.eq, now = ctx.currentTime;
   G.eq.forEach((b, i) => b.gain.setTargetAtTime(on ? fx.eq[i] : 0, now, 0.02));
-  G.bass.gain.setTargetAtTime(on ? fx.bass : 0, now, 0.02);
+  G.bass.gain.setTargetAtTime(fx.on.bass ? fx.bass : 0, now, 0.02);
   G.pre.gain.setTargetAtTime(on ? 10 ** (fx.gain / 20) : 1, now, 0.02);
 }
 function applySpread() {
@@ -1113,17 +1223,20 @@ function applyReverb(rebuild) {
   if (mix === 0 && G.rIn) { G.eqOut.disconnect(G.conv); G.rIn = false; }
 }
 function applyAll() { applyTempo(); applyPitch(); applyEq(); applySpread(); applyDelay(); applyReverb(true); }
-const APPLY = { tp: () => { applyTempo(); applyPitch(); }, d: applyDelay, r: () => applyReverb(false), s: applySpread, eq: applyEq };
+const APPLY = { tp: () => { applyTempo(); applyPitch(); }, d: applyDelay, r: () => applyReverb(false), s: applySpread, eq: applyEq, bass: applyEq };
 
 const sgn = (v) => (v > 0 ? '+' : '');
 const FXF = {
   tempo: ['Tempo', 50, 150, 1, (v) => v + '%'], pitch: ['Pitch', -3, 3, 0.1, (v) => sgn(v) + v.toFixed(1) + ' st'],
   dMix: ['Mix', 0, 100, 1, (v) => v + '%'], dTime: ['Time', 50, 800, 10, (v) => v + ' ms'], dFb: ['Feedback', 0, 70, 1, (v) => v + '%'],
   rMix: ['Mix', 0, 100, 1, (v) => v + '%'], rSize: ['Size', 0.5, 4, 0.1, (v) => v.toFixed(1) + ' s'],
-  spread: ['Spread', 0, 200, 1, (v) => v + '%'], gain: ['Gain', -12, 12, 0.5, (v) => sgn(v) + v.toFixed(1) + ' dB']
+  gain: ['Gain', -12, 12, 0.5, (v) => sgn(v) + v.toFixed(1) + ' dB']
 };
 const row = (k) => { const [label, min, max, step] = FXF[k]; return `<label class="fxrow"><span>${label}</span><output id="o-${k}"></output><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}"></label>`; };
 const head = (title, id) => `<div class="sec"><span>${title}</span><button class="tog" data-on="${id}"></button></div>`;
+function knobHtml(id, label) {
+  return `<div class="knob" data-knob="${id}" role="slider" tabindex="0" aria-label="${label}"><svg viewBox="0 0 48 48"><path class="kT" fill="none" stroke="var(--surface2)" stroke-width="4" stroke-linecap="round"/><path class="kV" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="24" r="12" fill="var(--surface2)"/><line class="kP" x1="24" y1="24" stroke="var(--text)" stroke-width="2.5" stroke-linecap="round"/></svg></div>`;
+}
 function buildFx() {
   $('#fxlist').innerHTML =
     `<div class="blk" data-blk="tp">${head('Tempo &amp; Pitch', 'tp')}<div class="duo">${row('tempo')}${row('pitch')}</div></div>
@@ -1131,13 +1244,14 @@ function buildFx() {
        <div class="blk" data-blk="d">${head('Delay', 'd')}${row('dMix')}${row('dTime')}${row('dFb')}</div>
        <div class="blk" data-blk="r">${head('Reverb', 'r')}${row('rMix')}${row('rSize')}</div>
      </div>
-     <div class="blk" data-blk="s">${head('Stereo', 's')}${row('spread')}</div>
+     <div class="duo">
+       <div class="blk" data-blk="bass">${head('Bass', 'bass')}<div class="knobbox">${knobHtml('bass', 'Bass boost')}<output id="o-bass"></output></div></div>
+       <div class="blk" data-blk="s">${head('Stereo', 's')}<div class="knobbox">${knobHtml('spread', 'Stereo spread')}<output id="o-spread"></output></div></div>
+     </div>
      <div class="blk" data-blk="eq">${head('Equalizer', 'eq')}
        <div class="presetrow"><select id="presetSel" aria-label="Equalizer preset"></select><button class="chip" id="presetSave">Save…</button><button class="chip" id="presetDel">Delete</button></div>
        <div class="savebox" id="saveBox" hidden><input type="text" id="presetName" maxlength="24" placeholder="Preset name"><button class="chip prim" id="presetOk">Save</button><button class="chip" id="presetCancel">Cancel</button></div>
-       <div class="gainrow">${row('gain')}
-         <div class="knobbox"><div class="knob" id="bass" role="slider" tabindex="0" aria-label="Bass boost" aria-valuemin="0" aria-valuemax="12"><svg viewBox="0 0 48 48"><path id="kTrack" fill="none" stroke="var(--surface2)" stroke-width="4" stroke-linecap="round"/><path id="kVal" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="24" r="12" fill="var(--surface2)"/><line id="kPtr" x1="24" y1="24" stroke="var(--text)" stroke-width="2.5" stroke-linecap="round"/></svg></div><span>Bass <output id="o-bass"></output></span></div>
-       </div>
+       ${row('gain')}
        <div class="eq">${EQ_F.map((_, i) => `<div class="band"><output id="eo-${i}"></output><div class="vs"><input type="range" data-eq="${i}" min="-12" max="12" step="0.5" aria-label="${EQ_L[i]} Hz"></div><span>${EQ_L[i]}</span></div>`).join('')}</div>
      </div>`;
   renderPresetSel(); syncFx();
@@ -1145,11 +1259,21 @@ function buildFx() {
 function setFill(inp) { inp.style.setProperty('--p', ((inp.value - inp.min) / (inp.max - inp.min) * 100) + '%'); }
 const pt = (deg, r) => (24 + r * Math.sin(deg * Math.PI / 180)).toFixed(2) + ' ' + (24 - r * Math.cos(deg * Math.PI / 180)).toFixed(2);
 const arc = (a, b, r) => `M ${pt(a, r)} A ${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${pt(b, r)}`;
-function drawKnob() {
-  const v = fx.bass, ang = -135 + 270 * v / 12;
-  $('#kTrack').setAttribute('d', arc(-135, 135, 19)); $('#kVal').setAttribute('d', v > 0 ? arc(-135, ang, 19) : '');
-  const [x, y] = pt(ang, 11).split(' '); $('#kPtr').setAttribute('x2', x); $('#kPtr').setAttribute('y2', y);
-  $('#o-bass').textContent = (v > 0 ? '+' : '') + v.toFixed(1); $('#bass').setAttribute('aria-valuenow', v);
+// knobs: drag up/down, mouse wheel, arrow keys, double-click to reset
+const KNOBS = {
+  bass:   { min: 0, max: 12,  step: 0.5, origin: 0,   reset: 0,   fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB', apply: () => applyEq() },
+  spread: { min: 0, max: 200, step: 5,   origin: 100, reset: 100, fmt: (v) => v + '%',                                   apply: () => applySpread() }
+};
+function drawKnobs() {
+  for (const [id, K] of Object.entries(KNOBS)) {
+    const el = document.querySelector(`.knob[data-knob="${id}"]`); if (!el) continue;
+    const v = fx[id], ang = (x) => -135 + 270 * (x - K.min) / (K.max - K.min), a = ang(v), o = ang(K.origin);
+    el.querySelector('.kT').setAttribute('d', arc(-135, 135, 19));
+    el.querySelector('.kV').setAttribute('d', a === o ? '' : arc(Math.min(a, o), Math.max(a, o), 19)); // the arc starts at the neutral position
+    const [x, y] = pt(a, 11).split(' '); el.querySelector('.kP').setAttribute('x2', x); el.querySelector('.kP').setAttribute('y2', y);
+    el.setAttribute('aria-valuemin', K.min); el.setAttribute('aria-valuemax', K.max); el.setAttribute('aria-valuenow', v);
+    $('#o-' + id).textContent = K.fmt(v);
+  }
 }
 function sameEq(a, b) { return a.length === b.length && a.every((v, i) => v === b[i]); }
 function allPresets() { return Object.assign({}, BUILTIN, userPresets); }
@@ -1175,7 +1299,7 @@ function syncFx() {
     const on = fx.on[b.dataset.on]; b.textContent = on ? 'On' : 'Off'; b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on);
     b.closest('.blk').classList.toggle('off', !on);
   });
-  drawKnob(); syncPresetSel();
+  drawKnobs(); syncPresetSel();
 }
 $('#fxlist').addEventListener('input', (e) => {
   const inp = e.target, k = inp.dataset.k;
@@ -1184,7 +1308,7 @@ $('#fxlist').addEventListener('input', (e) => {
     fx[k] = +inp.value;
     if (k === 'tempo') applyTempo(); else if (k === 'pitch') applyPitch();
     else if (k === 'dMix' || k === 'dTime' || k === 'dFb') applyDelay(); else if (k === 'rMix') applyReverb(false);
-    else if (k === 'spread') applySpread(); else if (k === 'gain') applyEq();
+    else if (k === 'gain') applyEq();
   } else return;
   syncFx(); saveFx();
 });
@@ -1215,23 +1339,23 @@ function savePreset() {
   userPresets[name] = { eq: fx.eq.slice(), gain: fx.gain, bass: fx.bass }; saveUserPresets();
   $('#saveBox').hidden = true; renderPresetSel();
 }
-// bass knob: drag up/down, mouse wheel, arrow keys, double-click to reset
-const knob = () => $('#bass');
-function setBass(v) { fx.bass = Math.max(0, Math.min(12, Math.round(v * 2) / 2)); applyEq(); syncFx(); saveFx(); }
+function setKnob(id, v) {
+  const K = KNOBS[id]; fx[id] = Math.max(K.min, Math.min(K.max, Math.round(v / K.step) * K.step)); K.apply(); syncFx(); saveFx();
+}
 $('#fxlist').addEventListener('pointerdown', (e) => {
-  const k = e.target.closest('#bass'); if (!k) return;
-  k.setPointerCapture(e.pointerId); k.focus();
-  const y0 = e.clientY, v0 = fx.bass;
-  const mv = (m) => setBass(v0 + (y0 - m.clientY) / 110 * 12);
+  const k = e.target.closest('.knob'); if (!k) return;
+  const id = k.dataset.knob, K = KNOBS[id]; k.setPointerCapture(e.pointerId); k.focus();
+  const y0 = e.clientY, v0 = fx[id];
+  const mv = (m) => setKnob(id, v0 + (y0 - m.clientY) / 120 * (K.max - K.min));
   const up = () => { k.removeEventListener('pointermove', mv); k.removeEventListener('pointerup', up); };
   k.addEventListener('pointermove', mv); k.addEventListener('pointerup', up);
 });
-$('#fxlist').addEventListener('wheel', (e) => { if (e.target.closest('#bass')) { e.preventDefault(); setBass(fx.bass + (e.deltaY < 0 ? 0.5 : -0.5)); } }, { passive: false });
-$('#fxlist').addEventListener('dblclick', (e) => { if (e.target.closest('#bass')) setBass(0); });
+$('#fxlist').addEventListener('wheel', (e) => { const k = e.target.closest('.knob'); if (k) { e.preventDefault(); setKnob(k.dataset.knob, fx[k.dataset.knob] + (e.deltaY < 0 ? 1 : -1) * KNOBS[k.dataset.knob].step); } }, { passive: false });
+$('#fxlist').addEventListener('dblclick', (e) => { const k = e.target.closest('.knob'); if (k) setKnob(k.dataset.knob, KNOBS[k.dataset.knob].reset); });
 $('#fxlist').addEventListener('keydown', (e) => {
-  if (!e.target.closest('#bass')) return;
-  const d = { ArrowUp: 0.5, ArrowRight: 0.5, ArrowDown: -0.5, ArrowLeft: -0.5 }[e.key];
-  if (d) { e.preventDefault(); setBass(fx.bass + d); } else if (e.key === 'Home') setBass(0); else if (e.key === 'End') setBass(12);
+  const k = e.target.closest('.knob'); if (!k) return;
+  const id = k.dataset.knob, K = KNOBS[id], d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+  if (d) { e.preventDefault(); setKnob(id, fx[id] + d * K.step); } else if (e.key === 'Home') setKnob(id, K.min); else if (e.key === 'End') setKnob(id, K.max);
 });
 $('#fx-reset').onclick = () => { fx = JSON.parse(JSON.stringify(FX_DEFAULT)); applyAll(); syncFx(); saveFx(); };
 buildFx();
@@ -1373,6 +1497,7 @@ $('#v-set').addEventListener('click', (e) => {
   if (k === 'theme') { applyTheme(sb.dataset.v); return; }
   if (k === 'normMode') { st.norm = sb.dataset.v !== 'off'; if (st.norm) st.normLevel = sb.dataset.v; saveSt(); syncSettings(); refreshNorm(); return; }
   st[k] = k === 'popupSec' ? +sb.dataset.v : sb.dataset.v; saveSt(); syncSettings(); sendCfg();
+  if (k === 'sortAlbums' || k === 'sortTracks') resort();
 });
 $('#scrollSpeed').addEventListener('input', (e) => { st.scroll = +e.target.value; saveSt(); syncSettings(); });
 function refreshNorm() { // normalisation switched on/off or its strength changed while a track is playing
@@ -1396,13 +1521,35 @@ function tab(name) {
   requestAnimationFrame(refreshAutoMq);
 }
 $('#t-set').onclick = () => tab('set');
+function swipeTab(dir) { // dir +1: next tab, -1: previous
+  const i = TABS.findIndex((n) => $('#v-' + n).classList.contains('on')), j = i + dir;
+  if (j >= 0 && j < TABS.length) tab(TABS[j]);
+}
+const swipeBlocked = (t) => !$('#edit').hidden || !$('#ctx').hidden || (t && t.closest && t.closest('input,select,.knob,textarea'));
+// touch screen: a quick horizontal drag
+let tx = 0, ty = 0, tOk = false;
+document.addEventListener('touchstart', (e) => { const t = e.touches[0]; tx = t.clientX; ty = t.clientY; tOk = e.touches.length === 1 && !swipeBlocked(e.target); }, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (!tOk) return; tOk = false; const t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) swipeTab(dx < 0 ? 1 : -1);
+}, { passive: true });
+// touchpad: two fingers moving sideways send horizontal wheel events; one change of tab per gesture (inertia is ignored)
+let wx = 0, wLast = 0, wLocked = false;
+document.addEventListener('wheel', (e) => {
+  if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY) || swipeBlocked(e.target)) return;
+  const now = performance.now(), gap = now - wLast; wLast = now;
+  if (gap > 220) { wx = 0; wLocked = false; }       // a pause = a new gesture
+  if (wLocked) return;
+  wx += e.deltaX;
+  if (Math.abs(wx) > 90) { wLocked = true; swipeTab(wx > 0 ? 1 : -1); wx = 0; }
+}, { passive: true });
 $('#t-fx').onclick = () => tab('fx');
 $('#t-lib').onclick = () => tab('lib');
 $('#t-play').onclick = () => tab('play');
 $('#mini').onclick = () => tab('play');
 
 /* ---------- loading ---------- */
-function setLib(l) { if (!l) { renderLib(); return; } lib = l; buildTree(); renderLib(); }
+function setLib(l) { if (!l) { renderLib(); return; } lib = l; buildTree(); renderLib(); const fp = $('#folderPath'); if (fp) { fp.textContent = lib.folder || 'No folder chosen yet'; fp.title = lib.folder || ''; } }
 async function pickFolder() { tab('lib'); $('#list').innerHTML = '<div class="empty"><p>Scanning…</p></div>'; setLib(await window.api.chooseFolder()); }
 $('#folder').onclick = pickFolder;
 $('#rescan').onclick = async () => { tab('lib'); $('#list').innerHTML = '<div class="empty"><p>Scanning…</p></div>'; setLib(await window.api.rescan()); };
