@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('api', {
   settings: (s) => ipcRenderer.send('settings', s),
   trackChanged: (d) => ipcRenderer.send('track-changed', d),
   onProgress: (cb) => ipcRenderer.on('progress', (_e, n) => cb(n)),
-  onVis: (cb) => ipcRenderer.on('vis', (_e, v) => cb(v)),
+  onVis: (cb) => ipcRenderer.on('vis', (_e, v, fresh) => cb(v, fresh)),
   onToggle: (cb) => ipcRenderer.on('toggle', () => cb()),
   state: (s) => ipcRenderer.send('state', s),
   showWindow: () => ipcRenderer.send('show-window'),

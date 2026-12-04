@@ -16,11 +16,12 @@ const W = 294, H = 457; // the 360x560 layout scaled by 0.8167 (zoom): one third
 const MARGIN = 12; // the gap Windows keeps around its own flyouts
 let win, tray, quitting = false, busy = false, lastHide = 0;
 let anim = null, base = null, shown = false;
-let cfg = { swapClicks: false, popupSec: 0, mode: 'tray', pos: null }; // sent by the page (Settings); mode: 'tray' | 'taskbar'
+let cfg = { swapClicks: false, popupSec: 0, mode: 'tray', pos: null, pin: false }; // sent by the page (Settings); mode: 'tray' | 'taskbar'
 const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
 function loadCfg() { try { Object.assign(cfg, JSON.parse(fs.readFileSync(cfgFile(), 'utf8'))); } catch {} } // the mode must be known before the window exists
 function saveCfg() { try { fs.writeFileSync(cfgFile(), JSON.stringify(cfg)); } catch {} }
 const inTaskbar = () => cfg.mode === 'taskbar';
+const onTop = () => (inTaskbar() ? !!cfg.pin : true); // the tray pop-up is always on top; a taskbar window only when pinned
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.on('second-instance', () => showWindow());
@@ -93,7 +94,7 @@ function showWindow() {
   if (inTaskbar()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); return; }
   if (shown) { win.focus(); return; }
   base = place(); shown = true;
-  win.setOpacity(0); put(base.dir * 14); win.show(); win.focus(); win.webContents.send('vis', true);
+  win.setOpacity(0); put(base.dir * 14); win.show(); win.focus(); win.webContents.send('vis', true, true); // true, true = shown, reopened from the tray
   animate(170, (t) => { const e = ease(t); win.setOpacity(e); put(base.dir * 14 * (1 - e)); });
 }
 function closeWindow() {
@@ -113,7 +114,7 @@ function positionTaskbar() { // last position if it is still on a screen, otherw
 function applyMode() {
   if (!win) return;
   clearInterval(anim); win.setOpacity(1);
-  win.setMinimizable(inTaskbar()); win.setSkipTaskbar(!inTaskbar()); win.setAlwaysOnTop(!inTaskbar());
+  win.setMinimizable(inTaskbar()); win.setSkipTaskbar(!inTaskbar()); win.setAlwaysOnTop(onTop());
   if (inTaskbar()) {
     if (tray) { tray.destroy(); tray = null; }
     shown = true; positionTaskbar(); win.show(); win.focus(); win.webContents.send('vis', true);
@@ -126,7 +127,7 @@ function applyMode() {
 function createWindow() {
   win = new BrowserWindow({
     width: W, height: H, useContentSize: true, show: false, frame: false, resizable: false, maximizable: false,
-    minimizable: inTaskbar(), fullscreenable: false, skipTaskbar: !inTaskbar(), alwaysOnTop: !inTaskbar(),
+    minimizable: inTaskbar(), fullscreenable: false, skipTaskbar: !inTaskbar(), alwaysOnTop: onTop(),
     backgroundColor: '#000000', title: 'MuTray', icon: path.join(__dirname, 'logo-256.png'), // taskbar button / Alt+Tab
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false, spellcheck: false, zoomFactor: W / 360 }
   });
@@ -136,7 +137,7 @@ function createWindow() {
     else win.webContents.send('vis', false); // starts hidden in the tray
   });
   win.loadFile('index.html');
-  win.on('blur', () => { if (!busy) closeWindow(); });
+  win.on('blur', () => { if (!busy && !cfg.pin) closeWindow(); }); // pinned: the window stays open
   win.on('close', (e) => {
     if (quitting) return;
     e.preventDefault();
@@ -241,7 +242,8 @@ ipcMain.handle('write-tags-batch', async (_e, files, changes, cover) => {
   return { tracks, errors };
 });
 ipcMain.on('settings', (_e, s) => {
-  const prev = cfg.mode; cfg = Object.assign(cfg, s); saveCfg();
+  const prev = cfg.mode, prevPin = cfg.pin; cfg = Object.assign(cfg, s); saveCfg();
+  if (cfg.pin !== prevPin && win) win.setAlwaysOnTop(onTop());
   if (!cfg.popupSec) popup.hideNow();
   if (cfg.mode !== prev) applyMode();
 });
