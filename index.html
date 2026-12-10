@@ -266,14 +266,16 @@ html,body{overscroll-behavior-x:none}
 .play-hover{position:absolute;right:30px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:14px;opacity:0;transition:opacity .12s}
 .trow{position:relative}
 .trow .play-hover{right:8px;width:24px;height:24px;font-size:13px}
-.hd:hover .play-hover,.trow:hover .play-hover,.play-hover:focus-visible{opacity:1}
+.trow:hover .play-hover,.play-hover:focus-visible{opacity:1}
+.hd:hover .play-hover{opacity:.45}                 /* artists and albums: a hint while the row is hovered ... */
+.hd .play-hover:hover,.hd .play-hover:focus-visible{opacity:1} /* ... fully visible only when the icon itself is hovered (it plays right away) */
 .trow.now .play-hover{display:none}
 .nowbtn{display:none}
-.trow.now{margin:5px 0;padding:6px 8px 6px 4px;border-radius:12px;background:var(--surface2);box-shadow:inset 0 0 0 1.5px var(--accent)}
-.trow.now .track{min-height:42px;padding:4px 6px}
+.trow.now{margin:4px 0;padding:3px 8px 3px 4px;border-radius:12px;background:var(--surface2);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.trow.now .track{min-height:34px;padding:2px 6px}
 .trow.now .n{display:none}
 .trow.now .t{font-weight:700;font-size:13.5px;color:var(--accent-text)}
-.trow.now .nowbtn{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:20px}
+.trow.now .nowbtn{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:18px}
 .bars{display:none;align-items:flex-end;gap:2px;width:16px;height:16px;flex:none;margin:0 2px}
 .trow.now .bars{display:flex}
 .bars b{width:3px;height:30%;border-radius:1px;background:var(--accent)}
@@ -284,6 +286,8 @@ body.playing:not(.still) .trow.now .bars b:nth-child(3){animation-delay:.5s}
 .artist.playing > .hd .meta b,.album.playing > .hd .meta b{color:var(--accent-text)}
 .artist.playing > .hd .meta b::after,.album.playing > .hd .meta b::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:middle}
 .titlebar #tbPin.active{color:var(--accent-text)}
+.engnote{font-size:10.5px;color:var(--muted);margin-top:3px}
+.engnote:empty{display:none}
 </style>
 </head>
 <body>
@@ -330,6 +334,7 @@ body.playing:not(.still) .trow.now .bars b:nth-child(3){animation-delay:.5s}
       <div class="opt"><span>Sort albums by</span><div class="seg" data-seg="sortAlbums"><button data-v="name">Name</button><button data-v="year">Year</button></div></div>
       <div class="opt"><span>Sort tracks by</span><div class="seg" data-seg="sortTracks"><button data-v="track">Track</button><button data-v="name">Name</button></div></div>
       <div class="opt"><span>List scroll speed</span><div class="ctl"><input type="range" id="scrollSpeed" min="20" max="100" step="5" aria-label="List scroll speed"><output id="o-scroll"></output></div></div>
+      <div class="opt"><span>Open the player when a track starts<small>Starting music from the library switches to the Player tab</small></span><button class="tog" data-opt="autoPlayer"></button></div>
       <div class="opt"><span>Auto-scroll on expand<small>Scrolls the opened artist or album to the top</small></span><button class="tog" data-opt="autoScroll"></button></div>
 
       <div class="sec"><span>Appearance</span></div>
@@ -373,6 +378,214 @@ body.playing:not(.still) .trow.now .bars b:nth-child(3){animation-delay:.5s}
     <div class="btns"><button class="chip" id="e-cancel">Cancel</button><button class="chip prim" id="e-save">Save</button></div>
   </div>
 </div>
+<script type="text/plain" id="eng-src">// StretchCore: high-quality tempo / pitch engine working on decoded audio.
+// 1) phase-vocoder time stretch (identity phase locking around spectral peaks, phases linked between the two channels,
+//    phase reset on transients), 4096-point frames, 8x overlap
+// 2) windowed-sinc resampling of the stretched signal (this is what changes the pitch)
+// Tempo T and pitch ratio P: the stretch factor is alpha = P / T, the resampling step is P.
+class StretchCore {
+  constructor(fs, N = 4096, band = 'full') { // band: 'low' | 'high' | 'full' (the two bands use different window sizes)
+    this.fs = fs; this.band = band;
+    const H = (this.HALF = N / 2), HS = (this.HS = N / 8); this.N = N;
+    this.win = new Float64Array(N);
+    for (let i = 0; i < N; i++) this.win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+    this.cosT = new Float64Array(H); this.sinT = new Float64Array(H);
+    for (let k = 0; k < H; k++) { this.cosT[k] = Math.cos(2 * Math.PI * k / N); this.sinT[k] = Math.sin(2 * Math.PI * k / N); }
+    this.rev = new Uint16Array(N);
+    const bits = Math.log2(N);
+    for (let i = 0; i < N; i++) { let r = 0; for (let b = 0; b < bits; b++) if (i & (1 << b)) r |= 1 << (bits - 1 - b); this.rev[i] = r; }
+    this.reL = new Float64Array(N); this.imL = new Float64Array(N); this.reR = new Float64Array(N); this.imR = new Float64Array(N);
+    const B = H + 1;
+    this.magL = new Float64Array(B); this.phL = new Float64Array(B); this.magR = new Float64Array(B); this.phR = new Float64Array(B);
+    this.magM = new Float64Array(B); this.phM = new Float64Array(B); this.wTrue = new Float64Array(B);
+    this.lastPhM = new Float64Array(B); this.magPrev = new Float64Array(B);
+    this.psi = new Float64Array(B); this.flag = new Uint8Array(B); this.psiN = new Float64Array(B); this.flagN = new Uint8Array(B);
+    this.peaks = new Int32Array(H);
+    this.RING = 32768; this.MASK = this.RING - 1;
+    this.ringL = new Float32Array(this.RING); this.ringR = new Float32Array(this.RING);
+    this.SCALE = 1 / (1.5 * N); // unity gain with 8x overlap (checked numerically)
+    // band masks (amplitude-complementary raised cosine between F1 and F2, so that the two bands add up to the original)
+    const F1 = 1400, F2 = 2200; this.mask = new Float64Array(B);
+    for (let k = 0; k < B; k++) { const f = k * fs / N, u = Math.min(1, Math.max(0, (f - F1) / (F2 - F1))), lowG = Math.cos(Math.PI / 2 * u) ** 2;
+      this.mask[k] = band === 'low' ? lowG : band === 'high' ? 1 - lowG : 1; }
+    // frequency range watched for transients
+    this.tLo = Math.max(1, Math.round((band === 'high' ? 1500 : band === 'low' ? 60 : 1000) * N / fs)); this.tHi = Math.min(H, Math.round((band === 'low' ? 1400 : fs / 2) * N / fs));
+    this.T = 1; this.P = 1; this.alpha = 1;
+    this.pcmL = null; this.pcmR = null; this.len = 0;
+    this.kPos = -1; this.FR = 256; this.TAPS = 16; this.kernel = new Float32Array(this.FR * this.TAPS); this.kP = 0;
+    this.active = false; this.fade = 1;
+  }
+  setPcm(l, r, len) { this.pcmL = l; this.pcmR = r || l; this.mono = !r; this.len = len; this.active = false; }
+  clearPcm() { this.pcmL = this.pcmR = null; this.len = 0; this.active = false; }
+  setParams(T, P) {
+    this.T = T; this.P = P; this.alpha = P / T;
+    if (Math.abs(P - this.kP) > 0.0005) this.buildKernel(P);
+  }
+  buildKernel(P) { // low-pass sinc (cut-off 1/P when reading faster than 1), Blackman window, 16 taps
+    this.kP = P; const FR = this.FR, TP = this.TAPS, half = TP / 2, fc = Math.min(1, 1 / P) * 0.95;
+    for (let r = 0; r < FR; r++) {
+      const f = r / FR; let sum = 0; const row = r * TP;
+      for (let t = 0; t < TP; t++) {
+        const x = (t - (half - 1)) - f;                       // tap sample (i0 + t - 7) to the interpolation point (i0 + f)
+        const sinc = Math.abs(x) < 1e-9 ? fc : Math.sin(Math.PI * fc * x) / (Math.PI * x);
+        const u = (x + half) / TP, w = 0.42 - 0.5 * Math.cos(2 * Math.PI * u) + 0.08 * Math.cos(4 * Math.PI * u);
+        this.kernel[row + t] = sinc * w; sum += sinc * w;
+      }
+      for (let t = 0; t < TP; t++) this.kernel[row + t] /= sum;
+    }
+  }
+  fft(re, im, inverse) {
+    const n = this.N, rev = this.rev;
+    for (let i = 0; i < n; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    const sg = inverse ? 1 : -1;
+    for (let size = 2; size <= n; size <<= 1) {
+      const half = size >> 1, step = n / size;
+      for (let i = 0; i < n; i += size) for (let j = 0, k = 0; j < half; j++, k += step) {
+        const wr = this.cosT[k], wi = sg * this.sinT[k], a = i + j, b = a + half;
+        const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+      }
+    }
+  }
+  // (re)start at input position `pos` (samples); the output is aligned with it from the first sample
+  start(pos) {
+    if (!this.pcmL) return;
+    if (!this.kernel[0] && !this.kernel[1]) this.buildKernel(this.P);
+    const HS = this.HS, s0 = 16384; this.s0 = s0; this.rp = s0; const lead = Math.ceil(this.HALF / HS);
+    this.HA = HS / this.alpha;
+    this.nextS = s0 - lead * HS; this.nextA = pos - lead * this.HA;
+    this.lastS = this.nextS; this.lastA = this.nextA; this.prevAInt = null;
+    this.ringL.fill(0); this.ringR.fill(0); this.zeroedUpTo = this.nextS - this.HALF; this.ready = this.zeroedUpTo;
+    this.lastPhM.fill(0); this.magPrev.fill(0); this.flag.fill(0); this.sinceReset = 99;
+    this.fade = 0; this.active = true;
+  }
+  prime(maxFrames) { // compute the first frames, a few at a time; true when the output can start
+    let c = 0; while (this.ready < this.rp + 16 && c < maxFrames) { this.frame(); c++; }
+    return this.ready >= this.rp + 16;
+  }
+  pHeard() { return this.lastA + (this.rp - this.lastS) / this.alpha; }
+  frame() {
+    const N = this.N, HALF = this.HALF, HS = this.HS, win = this.win, TWO = 2 * Math.PI;
+    const reL = this.reL, imL = this.imL, reR = this.reR, imR = this.imR;
+    const sC = this.nextS, aInt = Math.round(this.nextA), hact = this.prevAInt === null ? 0 : aInt - this.prevAInt;
+    // ---- analysis (zero-phase framing: the window centre sits at index 0)
+    const pl = this.pcmL, pr = this.pcmR, len = this.len;
+    for (let n = 0; n < N; n++) {
+      const idx = aInt - HALF + n, d = (n + HALF) & (N - 1);
+      if (idx >= 0 && idx < len) { const w = win[n]; reL[d] = pl[idx] * w / 32768; reR[d] = pr[idx] * w / 32768; } else { reL[d] = 0; reR[d] = 0; }
+      imL[d] = 0; imR[d] = 0;
+    }
+    this.fft(reL, imL, false); if (this.mono) { reR.set(reL); imR.set(imL); } else this.fft(reR, imR, false);
+    const magL = this.magL, phL = this.phL, magR = this.magR, phR = this.phR, magM = this.magM, phM = this.phM, wT = this.wTrue;
+    let mx = 0;
+    for (let k = 0; k <= HALF; k++) {
+      const a = reL[k], b = imL[k], c = reR[k], d = imR[k];
+      const mk = this.mask[k];
+      magL[k] = mk * Math.sqrt(a * a + b * b); phL[k] = Math.atan2(b, a); magR[k] = mk * Math.sqrt(c * c + d * d); phR[k] = Math.atan2(d, c);
+      const mr = 0.5 * (a + c), mi = 0.5 * (b + d);
+      magM[k] = mk * Math.sqrt(mr * mr + mi * mi); phM[k] = Math.atan2(mi, mr); if (magM[k] > mx) mx = magM[k];
+      if (hact > 0) { // instantaneous frequency (rad/sample) from the phase advance between the two analysis frames
+        let dp = phM[k] - this.lastPhM[k] - TWO * k * hact / N; dp -= TWO * Math.round(dp / TWO);
+        wT[k] = TWO * k / N + dp / hact;
+      } else wT[k] = TWO * k / N;
+    }
+    // ---- transient? (sudden rise of the energy above ~1 kHz): phases are then restarted from the analysis phases
+    let rise = 0, flux0 = 1e-12;
+    for (let k = this.tLo; k <= this.tHi; k++) { const dm = magM[k] - this.magPrev[k]; if (dm > 0) rise += dm; flux0 += this.magPrev[k]; }
+    this.sinceReset++;
+    const reset = this.prevAInt === null || (rise / flux0 > 1.2 && rise > 0.02 * (mx + 1e-9) && this.sinceReset > 3);
+    if (reset) this.sinceReset = 0;
+    // ---- spectral peaks of the mid channel and their regions of influence (valleys between peaks)
+    const peaks = this.peaks; let np = 0; const thr = mx * 1e-4;
+    for (let k = 2; k < HALF - 1; k++) if (magM[k] > thr && magM[k] > magM[k - 1] && magM[k] >= magM[k + 1] && magM[k] > magM[k - 2] && magM[k] >= magM[k + 2]) peaks[np++] = k;
+    reL.fill(0); imL.fill(0); reR.fill(0); imR.fill(0);
+    const psi = this.psi, flag = this.flag, psiN = this.psiN, flagN = this.flagN; flagN.fill(0);
+    let lo = 0;
+    for (let i = 0; i < np; i++) {
+      const kp = peaks[i]; let hi;
+      if (i === np - 1) hi = HALF; else { let vk = kp + 1, vm = magM[vk]; for (let k = kp + 1; k < peaks[i + 1]; k++) if (magM[k] < vm) { vm = magM[k]; vk = k; } hi = vk; }
+      let ps;
+      if (!reset) { const kq = flag[kp] ? kp : flag[kp - 1] ? kp - 1 : flag[kp + 1] ? kp + 1 : -1; ps = kq >= 0 ? psi[kq] + wT[kp] * HS : phM[kp]; } else ps = phM[kp];
+      ps -= TWO * Math.round(ps / TWO); psiN[kp] = ps; flagN[kp] = 1;
+      const base0 = phM[kp];
+      for (let k = lo; k <= hi; k++) { // identity phase locking, each channel keeps its own phase offset from the mid channel
+        const pL = ps + (phL[k] - base0), pR = ps + (phR[k] - base0);
+        reL[k] = magL[k] * Math.cos(pL); imL[k] = magL[k] * Math.sin(pL); reR[k] = magR[k] * Math.cos(pR); imR[k] = magR[k] * Math.sin(pR);
+      }
+      lo = hi + 1;
+    }
+    if (np === 0 && mx > 0) for (let k = 0; k <= HALF; k++) { reL[k] = magL[k] * Math.cos(phL[k]); imL[k] = magL[k] * Math.sin(phL[k]); reR[k] = magR[k] * Math.cos(phR[k]); imR[k] = magR[k] * Math.sin(phR[k]); }
+    this.psi = psiN; this.psiN = psi; this.flag = flagN; this.flagN = flag;
+    this.lastPhM.set(phM); this.magPrev.set(magM); this.prevAInt = aInt;
+    // ---- synthesis
+    this.fft(reL, imL, true); this.fft(reR, imR, true);
+    const base = sC - HALF, ringL = this.ringL, ringR = this.ringR, M = this.MASK, sc = this.SCALE;
+    for (let t = this.zeroedUpTo; t < sC + HALF; t++) { ringL[t & M] = 0; ringR[t & M] = 0; }
+    this.zeroedUpTo = sC + HALF;
+    for (let n = 0; n < N; n++) { const d = (n + HALF) & (N - 1), w = win[n] * sc, p = (base + n) & M; ringL[p] += w * reL[d]; ringR[p] += w * reR[d]; }
+    this.ready = sC - HALF + HS;
+    this.lastS = sC; this.lastA = this.nextA; this.nextS += HS; this.nextA += this.HA;
+  }
+  // produce n output samples (stereo)
+  render(outL, outR, n) {
+    const M = this.MASK, TP = this.TAPS, FR = this.FR, ringL = this.ringL, ringR = this.ringR, kernel = this.kernel;
+    this.HA = this.HS / this.alpha;
+    for (let i = 0; i < n; i++) {
+      while (this.ready < this.rp + 14) this.frame();
+      const i0 = Math.floor(this.rp), row = Math.min(FR - 1, Math.round((this.rp - i0) * FR)) * TP;
+      let l = 0, r = 0, p = i0 - (TP / 2 - 1);
+      for (let t = 0; t < TP; t++, p++) { const k = kernel[row + t]; l += ringL[p & M] * k; r += ringR[p & M] * k; }
+      if (this.fade < 1) { this.fade = Math.min(1, this.fade + 1 / 441); l *= this.fade; r *= this.fade; }
+      outL[i] = l; outR[i] = r; this.rp += this.P;
+    }
+  }
+}
+
+// two-band engine: long windows below ~1.8 kHz (stable tones, bass), short windows above (crisp hats and attacks)
+class HQEngine {
+  constructor(fs, hiN = 512, loN = 4096) { this.fs = fs; this.lo = new StretchCore(fs, loN, 'low'); this.hi = new StretchCore(fs, hiN, 'high'); this.tl = new Float32Array(128); this.tr = new Float32Array(128); this.active = false; }
+  setPcm(l, r, len) { this.lo.setPcm(l, r, len); this.hi.setPcm(l, r, len); }
+  clearPcm() { this.lo.clearPcm(); this.hi.clearPcm(); this.active = false; }
+  setParams(T, P) { this.T = T; this.P = P; this.lo.setParams(T, P); this.hi.setParams(T, P); }
+  start(pos) { this.lo.start(pos); this.hi.start(pos); this.warm = true; this.active = !!this.lo.active; }
+  pHeard() { return this.lo.pHeard(); }
+  render(oL, oR, n) { // returns false while the first frames are being prepared (the output is silent meanwhile)
+    if (this.warm) { const x = this.lo.prime(2), y = this.hi.prime(6); if (!(x && y)) { oL.fill(0, 0, n); oR.fill(0, 0, n); return false; } this.warm = false; }
+    this.lo.render(oL, oR, n); this.hi.render(this.tl, this.tr, n);
+    for (let i = 0; i < n; i++) { oL[i] += this.tl[i]; oR[i] += this.tr[i]; }
+    return true;
+  }
+}
+
+
+// ---- the AudioWorklet that plays the decoded track through the engine (it replaces the element's sound while tempo / pitch are active)
+class EngineProc extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.eng = new HQEngine(sampleRate); this.on = false; this.playing = false; this.live = false; this.T = 1; this.P = 1; this.n = 0;
+    this.port.onmessage = (e) => this.msg(e.data);
+  }
+  expected(m) { return m.pos + (m.playing ? this.T * (currentTime - m.ctxTime) * sampleRate : 0); } // where the audio element is now (in samples)
+  msg(m) {
+    if (m.type === 'pcm') { this.eng.setPcm(m.l, m.r, m.n); this.on = false; this.port.postMessage({ type: 'ready' }); }
+    else if (m.type === 'start') { this.T = m.T; this.P = m.P; this.eng.setParams(m.T, m.P); this.playing = m.playing; this.eng.start(this.expected(m)); this.on = true; this.live = false; }
+    else if (m.type === 'params') { this.T = m.T; this.P = m.P; this.eng.setParams(m.T, m.P); }
+    else if (m.type === 'sync') {
+      this.playing = m.playing; if (!this.on || this.eng.warm) return;
+      if (Math.abs(this.eng.pHeard() - this.expected(m)) > 0.12 * sampleRate) { this.eng.start(this.expected(m)); this.live = false; } // seek, or drifted too far
+    } else if (m.type === 'stop') { this.on = false; this.live = false; this.eng.clearPcm(); }
+  }
+  process(inputs, outputs) {
+    const o = outputs[0]; if (!o || !o.length) return true;
+    if (!this.on || !this.playing) { for (const ch of o) ch.fill(0); return true; }
+    const ok = this.eng.render(o[0], o[1] || o[0], o[0].length);
+    if (ok && !this.live) { this.live = true; this.port.postMessage({ type: 'live' }); }
+    if (++this.n % 24 === 0) this.port.postMessage({ type: 'pos', p: this.eng.pHeard() });
+    return true;
+  }
+}
+registerProcessor('engine', EngineProc);
+</script>
 <script type="text/plain" id="pv-src">// Phase-vocoder pitch shifter (after S. Bernsee's smbPitchShift), 2048-point FFT, 8x overlap
 class PV extends AudioWorkletProcessor {
   constructor() {
@@ -487,7 +700,7 @@ const $ = (s) => document.querySelector(s);
 const audio = $('#audio');
 let uiHidden = false; // set by the main process: true while the window is closed to the tray
 const isHidden = () => document.hidden || uiHidden;
-const ST_DEFAULT = { autoScroll: false, norm: false, normLevel: 'strong', scroll: 50, swapClicks: false, popupSec: 0, mode: 'tray', sortAlbums: 'name', sortTracks: 'track', pin: false };
+const ST_DEFAULT = { autoScroll: false, norm: false, normLevel: 'strong', scroll: 50, swapClicks: false, popupSec: 0, mode: 'tray', sortAlbums: 'name', sortTracks: 'track', pin: false, autoPlayer: true };
 let coverImg = null, coverThemeActive = false; // declared early: the theme code below may run before the player code
 let st = Object.assign({}, ST_DEFAULT);
 try { Object.assign(st, JSON.parse(localStorage.getItem('settings') || '{}')); } catch {}
@@ -724,7 +937,7 @@ function expandAlbum(el) {
   } else el.classList.remove('open');
 }
 
-function playFromList(tracks, i) { startQueue(tracks, i); tab('play'); } // starting a track from the library takes you to the player
+function playFromList(tracks, i) { startQueue(tracks, i); if (st.autoPlayer) tab('play'); } // starting a track from the library takes you to the player
 $('#list').addEventListener('click', (e) => {
   const btn = e.target.closest('button'); if (!btn) return;
   const artist = btn.closest('.artist'), album = btn.closest('.album'), act = btn.dataset.act;
@@ -827,7 +1040,7 @@ const MIME = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.opus': 'audio/ogg' }
 function startQueue(tracks, i) { queue = tracks.slice(); load(i, true); }
 async function load(i, play) {
   qi = i; const t = queue[qi]; if (!t) return;
-  const my = ++loadToken;
+  const my = ++loadToken; disengage();
   ensureShuffle(i); if (!nextTip.hidden) showTip();
   beat = null; token++; coverImg = null; $('#v-play').style.removeProperty('--blur-bg');
   $('#title').textContent = t.title;
@@ -852,7 +1065,7 @@ async function load(i, play) {
   if (play) { if (ctx) ctx.resume(); audio.play().catch(() => {}); }
   beatFor(t, u8); // visible: one decode gives the beat map and the loudness; hidden: loudness only, below
   if (st.norm && known === null && isHidden()) analyze(t, u8, 'norm');
-  setTimeout(preNorm, 2500); notifyTrack(t);
+  setTimeout(preNorm, 2500); notifyTrack(t); setTimeout(updateEngine, 600);
 }
 let preBusy = false;
 async function preNorm() { // measure the next tracks while the current one plays, so they start at the right level
@@ -987,9 +1200,10 @@ document.addEventListener('visibilitychange', () => { if (!isHidden()) onVisible
 window.api.onVis((v, fresh) => { uiHidden = !v; document.body.classList.toggle('still', !v); if (v) { onVisible(); if (fresh && queue.length) tab('play'); } }); // fresh = reopened from the tray
 audio.onloadedmetadata = () => { $('#dur').textContent = fmt(audio.duration); };
 audio.onplay = audio.onpause = () => {
-  document.body.classList.toggle('playing', !audio.paused);
+  document.body.classList.toggle('playing', !audio.paused); engineSync();
   const h = audio.paused ? PLAY : PAUSE; $('#pp').innerHTML = h; document.querySelectorAll('.nowbtn').forEach((b) => { b.innerHTML = h; }); report(); startLoop();
 };
+audio.onseeked = engineSync;
 audio.onended = () => next(true);
 audio.onerror = () => { if (queue.length > 1) next(true); };
 if ('mediaSession' in navigator) {
@@ -1145,7 +1359,7 @@ function ensureGraph() {
     ctx = new AudioContext({ latencyHint: 'playback' });
     const g = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
     G = { bypass: g(1), shift: g(0), shiftW: g(0), pitchOut: g(1), pre: g(1), dry: g(1), master: g(0.9), norm: g(1), dly: ctx.createDelay(1.5), fb: g(0.3), dWet: g(0),
-          conv: ctx.createConvolver(), damp: ctx.createBiquadFilter(), rWet: g(0), taps: [], rIn: false, dIn: false, pv: null };
+          conv: ctx.createConvolver(), damp: ctx.createBiquadFilter(), rWet: g(0), taps: [], rIn: false, dIn: false, pv: null, eng: null, elGain: g(1), engGain: g(0) };
     // pitch shifter, fallback: two delay lines whose delay ramps up/down, cross-faded (used only if the worklet below cannot load)
     const L = Math.round(PT * ctx.sampleRate);
     const ramp = ctx.createBuffer(1, L, ctx.sampleRate), fade = ctx.createBuffer(1, L, ctx.sampleRate);
@@ -1168,6 +1382,12 @@ function ensureGraph() {
       const n = new AudioWorkletNode(ctx, 'pv', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
       G.shiftW.connect(n); n.connect(G.pitchOut); G.pv = n; applyPitch();
     }).catch((e) => console.error('pitch worklet', e)).finally(() => URL.revokeObjectURL(url));
+    // high-quality tempo / pitch engine: plays the decoded track itself while tempo or pitch are in use
+    const eurl = URL.createObjectURL(new Blob([$('#eng-src').textContent], { type: 'text/javascript' }));
+    ctx.audioWorklet.addModule(eurl).then(() => {
+      const n = new AudioWorkletNode(ctx, 'engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+      n.connect(G.engGain); G.engGain.connect(G.pitchOut); n.port.onmessage = (e) => engineMsg(e.data); G.eng = n; updateEngine();
+    }).catch((e) => console.error('engine worklet', e)).finally(() => URL.revokeObjectURL(eurl));
     // gain (pre-amp), 10 peaking bands, bass shelf
     G.pitchOut.connect(G.pre);
     let prev = G.pre;
@@ -1200,15 +1420,15 @@ function ensureGraph() {
     G.trim = g(0.9016); // the compressor node adds about 0.9 dB of make-up gain by itself: cancelled here so quiet audio is untouched
     G.master.connect(G.norm); G.norm.connect(G.lim); G.lim.connect(G.trim); G.trim.connect(ctx.destination);
     const src = ctx.createMediaElementSource(audio); // last: the element is rerouted only once everything above exists
-    src.connect(G.bypass); src.connect(G.shift); src.connect(G.shiftW);
+    src.connect(G.elGain); G.elGain.connect(G.bypass); G.elGain.connect(G.shift); G.elGain.connect(G.shiftW); // elGain: the element's own sound (muted while the engine plays)
     applyAll();
   } catch (e) { console.error('audio graph', e); }
 }
 function applyNorm(db, tc = 0.03) { if (G) G.norm.gain.setTargetAtTime(10 ** ((st.norm ? db : 0) / 20), ctx.currentTime, tc); }
-function applyTempo() { audio.defaultPlaybackRate = audio.playbackRate = (fx.on.tp ? fx.tempo : 100) / 100; audio.preservesPitch = true; }
+function applyTempo() { audio.defaultPlaybackRate = audio.playbackRate = (fx.on.tp ? fx.tempo : 100) / 100; audio.preservesPitch = ENG.state !== 'live'; } // with the engine the element only keeps the time (muted), plain resampling is enough
 function applyPitch() {
   if (!G) return;
-  const now = ctx.currentTime, tc = 0.02, s = fx.on.tp ? fx.pitch : 0;
+  const now = ctx.currentTime, tc = 0.02, s = fx.on.tp && ENG.state !== 'live' ? fx.pitch : 0; // the engine handles the pitch while it is live
   if (!s) {
     G.bypass.gain.setTargetAtTime(1, now, tc); G.shift.gain.setTargetAtTime(0, now, tc); G.shiftW.gain.setTargetAtTime(0, now, tc);
     if (G.pv) setTimeout(() => { if (!(fx.on.tp && fx.pitch) && G.pv) G.pv.port.postMessage({ active: false }); }, 250); // stop the vocoder once faded out
@@ -1254,8 +1474,52 @@ function applyReverb(rebuild) {
   if (mix > 0 && !G.rIn) { G.eqOut.connect(G.conv); G.rIn = true; }
   if (mix === 0 && G.rIn) { G.eqOut.disconnect(G.conv); G.rIn = false; }
 }
+/* ---------- high-quality tempo / pitch engine: control (the DSP is in the 'eng-src' worklet) ---------- */
+const ENG = { state: 'off', file: null, token: 0, heard: 0, timer: 0 }; // state: off | loading | starting | live
+const engPos = () => ({ pos: audio.currentTime * ctx.sampleRate, ctxTime: ctx.currentTime, playing: !audio.paused });
+const engParams = () => ({ T: fx.tempo / 100, P: 2 ** (fx.pitch / 12) });
+const setEngNote = (t) => { const e = document.getElementById('engNote'); if (e) e.textContent = t; };
+function engineSync() { if (G && G.eng && (ENG.state === 'live' || ENG.state === 'starting')) G.eng.port.postMessage(Object.assign({ type: 'sync' }, engPos())); }
+function updateEngine() { // called when tempo / pitch / their switch change, and when a track starts
+  if (!G || !G.eng) return;
+  const t = queue[qi], want = fx.on.tp && (fx.tempo !== 100 || fx.pitch !== 0) && t;
+  if (!want) { disengage(); setEngNote(''); return; }
+  if (!(audio.duration > 0)) { setTimeout(updateEngine, 400); return; }
+  if (audio.duration > 600) { setEngNote('Standard mode (tracks over 10 min)'); return; }
+  if (ENG.file === t.file && ENG.state !== 'off') { if (ENG.state === 'live') G.eng.port.postMessage(Object.assign({ type: 'params' }, engParams())); return; }
+  loadEngine(t);
+}
+async function loadEngine(t) { // decode the whole track (16-bit, stereo) and hand it to the engine; the normal path keeps playing meanwhile
+  const my = ++ENG.token; ENG.state = 'loading'; ENG.file = t.file; setEngNote('Preparing high-quality mode…');
+  try {
+    const u8 = await window.api.audioData(t.file); if (!u8 || my !== ENG.token) return;
+    const buf = await new OfflineAudioContext(2, 1, ctx.sampleRate).decodeAudioData(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength));
+    if (my !== ENG.token) return;
+    const n = buf.length, ch = buf.numberOfChannels;
+    const to16 = (c) => { const f = buf.getChannelData(c), o = new Int16Array(n); for (let i = 0; i < n; i++) { const v = Math.round(f[i] * 32767); o[i] = v > 32767 ? 32767 : v < -32768 ? -32768 : v; } return o; };
+    const l = to16(0), r = ch > 1 ? to16(1) : null;
+    if (my !== ENG.token) return;
+    G.eng.port.postMessage({ type: 'pcm', l, r, n }, r ? [l.buffer, r.buffer] : [l.buffer]);
+  } catch (e) { if (my === ENG.token) { ENG.state = 'off'; ENG.file = null; setEngNote('Standard mode'); } }
+}
+function engineMsg(m) {
+  if (m.type === 'ready' && ENG.state === 'loading') {
+    ENG.state = 'starting'; G.eng.port.postMessage(Object.assign({ type: 'start' }, engPos(), engParams()));
+    clearInterval(ENG.timer); ENG.timer = setInterval(engineSync, 250);
+  } else if (m.type === 'live' && ENG.state === 'starting') { // the engine is playing: hand over from the element's sound (short cross-fade)
+    ENG.state = 'live'; const now = ctx.currentTime;
+    G.engGain.gain.setTargetAtTime(1, now, 0.02); G.elGain.gain.setTargetAtTime(0, now, 0.02);
+    G.eng.port.postMessage(Object.assign({ type: 'params' }, engParams())); setEngNote('High-quality mode'); applyTempo(); applyPitch();
+  } else if (m.type === 'pos') ENG.heard = m.p;
+}
+function disengage() { // back to the element's own sound (also frees the memory used by the decoded track)
+  if (ENG.state === 'off') return;
+  ENG.token++; const tk = ENG.token; ENG.state = 'off'; ENG.file = null; clearInterval(ENG.timer);
+  if (G && G.eng) { const now = ctx.currentTime; G.elGain.gain.setTargetAtTime(1, now, 0.02); G.engGain.gain.setTargetAtTime(0, now, 0.02); setTimeout(() => { if (ENG.token === tk) G.eng.port.postMessage({ type: 'stop' }); }, 250); }
+  applyTempo(); applyPitch();
+}
 function applyAll() { applyTempo(); applyPitch(); applyEq(); applySpread(); applyDelay(); applyReverb(true); }
-const APPLY = { tp: () => { applyTempo(); applyPitch(); }, d: applyDelay, r: () => applyReverb(false), s: applySpread, eq: applyEq, bass: applyEq };
+const APPLY = { tp: () => { applyTempo(); applyPitch(); updateEngine(); }, d: applyDelay, r: () => applyReverb(false), s: applySpread, eq: applyEq, bass: applyEq };
 
 const sgn = (v) => (v > 0 ? '+' : '');
 const FXF = {
@@ -1271,7 +1535,7 @@ function knobHtml(id, label) {
 }
 function buildFx() {
   $('#fxlist').innerHTML =
-    `<div class="blk" data-blk="tp">${head('Tempo &amp; Pitch', 'tp')}<div class="duo">${row('tempo')}${row('pitch')}</div></div>
+    `<div class="blk" data-blk="tp">${head('Tempo &amp; Pitch', 'tp')}<div class="duo">${row('tempo')}${row('pitch')}</div><div class="engnote" id="engNote"></div></div>
      <div class="duo">
        <div class="blk" data-blk="d">${head('Delay', 'd')}${row('dMix')}${row('dTime')}${row('dFb')}</div>
        <div class="blk" data-blk="r">${head('Reverb', 'r')}${row('rMix')}${row('rSize')}</div>
@@ -1340,7 +1604,7 @@ $('#fxlist').addEventListener('input', (e) => {
   if (inp.dataset.eq !== undefined) { fx.eq[+inp.dataset.eq] = +inp.value; applyEq(); }
   else if (k) {
     fx[k] = +inp.value;
-    if (k === 'tempo') applyTempo(); else if (k === 'pitch') applyPitch();
+    if (k === 'tempo') { applyTempo(); updateEngine(); } else if (k === 'pitch') { applyPitch(); updateEngine(); }
     else if (k === 'dMix' || k === 'dTime' || k === 'dFb') applyDelay(); else if (k === 'rMix') applyReverb(false);
     else if (k === 'gain') applyEq();
   } else return;
