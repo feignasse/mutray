@@ -343,6 +343,20 @@ input[type=range]:disabled{opacity:.45}
 .cat[open]{padding-bottom:8px}
 .about{margin:0 0 4px;font-size:12px;line-height:1.5;color:var(--muted);user-select:text}
 #scaleRow[hidden]{display:none}
+/* v15: bypass, limiter lamp, folded equalizer, type selectors */
+.fxbar{display:flex;align-items:center;justify-content:space-between;margin:0 2px}
+#fxBypassBtn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.fxlist.bypassed .blk:not([data-blk=fxp]){opacity:.4}
+.lim{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.lim i{width:9px;height:9px;border-radius:50%;background:var(--surface2);box-shadow:inset 0 0 0 1.5px var(--muted)}
+.lim.hot{color:var(--text)}
+.lim.hot i{background:#ff5247;box-shadow:0 0 7px #ff5247}
+.eqfold{background:none;border:0;padding:0;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;display:flex;align-items:center;gap:8px}
+.eqfold::before{content:"";width:6px;height:6px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .12s}
+.eqfold[aria-expanded=true]::before{transform:rotate(45deg)}
+.blk.folded>:not(.sec){display:none!important}
+.seg.fxtype{display:flex;margin:2px 0 6px}
+.seg.fxtype button{flex:1}
 </style>
 </head>
 <body>
@@ -1284,6 +1298,7 @@ function drawVol() {
 function setVolume(pos) {
   volPos = Math.max(0, Math.min(1, pos)); audio.volume = volPos * volPos;
   if (G) G.engVol.gain.setTargetAtTime(audio.volume, ctx.currentTime, 0.01); // the engine does not go through the element's own volume
+  applyCrackle();
   drawVol();
 }
 $('#vol').addEventListener('pointerdown', (e) => {
@@ -1317,7 +1332,7 @@ document.addEventListener('visibilitychange', () => { if (!isHidden()) onVisible
 window.api.onVis((v, fresh) => { uiHidden = !v; document.body.classList.toggle('still', !v); if (!v && st.pinMode === 'on') setTimeout(keepShown, 60); if (v) { onVisible(); if (fresh && queue.length) tab('play'); } }); // fresh = reopened from the tray
 audio.onloadedmetadata = () => { $('#dur').textContent = fmt(audio.duration); };
 audio.onplay = audio.onpause = () => {
-  document.body.classList.toggle('playing', !audio.paused); engineSync();
+  document.body.classList.toggle('playing', !audio.paused); engineSync(); applyCrackle();
   const h = audio.paused ? PLAY : PAUSE; $('#pp').innerHTML = h; document.querySelectorAll('.nowbtn').forEach((b) => { b.innerHTML = h; }); report(); startLoop();
 };
 audio.onseeked = engineSync;
@@ -1468,8 +1483,8 @@ try {
 const saveUserPresets = () => { try { localStorage.setItem('eqPresets', JSON.stringify(userPresets)); } catch {} };
 
 const FX_DEFAULT = { tempo: 100, pitch: 0, dMix: 0, dTime: 300, dFb: 35, dPP: 0, dTone: 0, dSync: false, dNote: '1/8',
-  rMix: 0, rSize: 2, rPre: 0, rLo: 100, rHi: 8000, spread: 100, spreadLow: 120, gain: 0, bass: 0, mid: 0, high: 0,
-  eq: zero10(), on: { tp: false, d: false, r: false, s: false, eq: false, bass: false } };
+  rMix: 0, rType: 'hall', mType: 'chorus', mRate: 1.2, mDepth: 50, sat: 0, wow: 0, crackle: 0, rSize: 2, rPre: 0, rLo: 100, rHi: 8000, spread: 100, spreadLow: 120, gain: 0, bass: 0, mid: 0, high: 0,
+  eq: zero10(), on: { tp: false, d: false, r: false, s: false, eq: false, bass: false, mod: false, lofi: false } };
 let fx = JSON.parse(JSON.stringify(FX_DEFAULT));
 try {
   const sv = JSON.parse(localStorage.getItem('fx') || '{}');
@@ -1479,6 +1494,8 @@ try {
   if (fx.pitch > 5 || fx.pitch < -5) fx.pitch = Math.max(-5, Math.min(5, fx.pitch));
 } catch {}
 const saveFx = () => { try { localStorage.setItem('fx', JSON.stringify(fx)); } catch {} };
+let fxBypass = false; // "Bypass": hear the original sound without losing the settings (not saved)
+const isOn = (k) => !fxBypass && fx.on[k];
 let trackBpm = 0; // tempo of the playing track (beats per minute), found by the beat analysis; 0 = not known
 
 let ctx = null, G = null;
@@ -1545,8 +1562,27 @@ function ensureGraph() {
     M.connect(merge, 0, 0); side.connect(merge, 0, 0);
     M.connect(merge, 0, 1); side.connect(Sneg); Sneg.connect(merge, 0, 1);
     merge.connect(G.sProc); G.sProc.connect(G.post);
-    G.eqOut = G.post; // dry signal, delay and reverb are all taken after the spread stage
-    G.post.connect(G.dry); G.dry.connect(G.master);
+    // modulation: chorus / flanger (two swept delay lines, left and right in opposite directions) or tremolo
+    const modOut = g(1), lfo = ctx.createOscillator(), mSplit = ctx.createChannelSplitter(2), mMerge = ctx.createChannelMerger(2);
+    G.mDry = g(1); G.mWet = g(0); G.mTrem = g(1); G.mTremG = g(0); G.mL = ctx.createDelay(0.05); G.mR = ctx.createDelay(0.05);
+    G.mFbL = g(0); G.mFbR = g(0); G.lfo = lfo; G.lfoL = g(0); G.lfoR = g(0); G.lfoT = g(0);
+    const mIn = ctx.createGain(); mIn.channelCount = 2; mIn.channelCountMode = 'explicit';
+    G.post.connect(G.mDry); G.mDry.connect(modOut);
+    G.post.connect(mIn); mIn.connect(mSplit); mSplit.connect(G.mL, 0); mSplit.connect(G.mR, 1);
+    G.mL.connect(G.mFbL); G.mFbL.connect(G.mL); G.mR.connect(G.mFbR); G.mFbR.connect(G.mR);
+    G.mL.connect(mMerge, 0, 0); G.mR.connect(mMerge, 0, 1); mMerge.connect(G.mWet); G.mWet.connect(modOut);
+    G.post.connect(G.mTrem); G.mTrem.connect(G.mTremG); G.mTremG.connect(modOut);
+    lfo.connect(G.lfoL); G.lfoL.connect(G.mL.delayTime); lfo.connect(G.lfoR); G.lfoR.connect(G.mR.delayTime); lfo.connect(G.lfoT); G.lfoT.connect(G.mTrem.gain); lfo.start();
+    // lo-fi: tape saturation, wow & flutter (slow and fast pitch wobble), vinyl crackle
+    G.sat = ctx.createWaveShaper(); G.sat.oversample = '2x'; G.satGain = g(1); G.satTone = ctx.createBiquadFilter(); G.satTone.type = 'lowpass'; G.satTone.frequency.value = 20000; G.satTone.Q.value = -3.0103;
+    G.wow = ctx.createDelay(0.05); G.wowD = g(0); G.fluD = g(0);
+    const slow = ctx.createOscillator(), fast = ctx.createOscillator(); slow.frequency.value = 0.6; fast.frequency.value = 6.5;
+    slow.connect(G.wowD); G.wowD.connect(G.wow.delayTime); fast.connect(G.fluD); G.fluD.connect(G.wow.delayTime); slow.start(); fast.start();
+    const fxOut = g(1);
+    modOut.connect(G.sat); G.sat.connect(G.satTone); G.satTone.connect(G.satGain); G.satGain.connect(G.wow); G.wow.connect(fxOut);
+    const crk = ctx.createBufferSource(); crk.buffer = makeCrackle(); crk.loop = true; G.crk = g(0); crk.connect(G.crk); G.crk.connect(fxOut); crk.start();
+    G.eqOut = fxOut; // dry signal, delay and reverb are all taken after these stages
+    fxOut.connect(G.dry); G.dry.connect(G.master);
     // delay (feedback) and reverb (convolution) are only plugged in while their mix is above 0
     // delay: a left and a right line with cross feedback (ping-pong) and a tone filter in the repeats
     const dSplit = ctx.createChannelSplitter(2), dMerge = ctx.createChannelMerger(2);
@@ -1573,13 +1609,13 @@ function ensureGraph() {
   } catch (e) { console.error('audio graph', e); }
 }
 function applyNorm(db, tc = 0.03) { if (G) G.norm.gain.setTargetAtTime(10 ** ((st.norm ? db : 0) / 20), ctx.currentTime, tc); }
-function applyTempo() { audio.defaultPlaybackRate = audio.playbackRate = (fx.on.tp ? fx.tempo : 100) / 100; audio.preservesPitch = ENG.state !== 'live'; } // with the engine the element only keeps the time (muted), plain resampling is enough
+function applyTempo() { audio.defaultPlaybackRate = audio.playbackRate = (isOn('tp') ? fx.tempo : 100) / 100; audio.preservesPitch = ENG.state !== 'live'; } // with the engine the element only keeps the time (muted), plain resampling is enough
 function applyPitch() {
   if (!G) return;
-  const now = ctx.currentTime, tc = 0.02, s = fx.on.tp && ENG.state !== 'live' ? fx.pitch : 0; // the engine handles the pitch while it is live
+  const now = ctx.currentTime, tc = 0.02, s = isOn('tp') && ENG.state !== 'live' ? fx.pitch : 0; // the engine handles the pitch while it is live
   if (!s) {
     G.bypass.gain.setTargetAtTime(1, now, tc); G.shift.gain.setTargetAtTime(0, now, tc); G.shiftW.gain.setTargetAtTime(0, now, tc);
-    if (G.pv) setTimeout(() => { if (!(fx.on.tp && fx.pitch) && G.pv) G.pv.port.postMessage({ active: false }); }, 250); // stop the vocoder once faded out
+    if (G.pv) setTimeout(() => { if (!(isOn('tp') && fx.pitch) && G.pv) G.pv.port.postMessage({ active: false }); }, 250); // stop the vocoder once faded out
     return;
   }
   if (G.pv) {
@@ -1592,24 +1628,24 @@ function applyPitch() {
   G.bypass.gain.setTargetAtTime(0, now, tc); G.shift.gain.setTargetAtTime(1, now, tc);
 }
 function applyEq() {
-  if (!G) return; const on = fx.on.eq, now = ctx.currentTime;
+  if (!G) return; const on = isOn('eq'), now = ctx.currentTime;
   G.eq.forEach((b, i) => b.gain.setTargetAtTime(on ? fx.eq[i] : 0, now, 0.02));
-  for (const k of ['bass', 'mid', 'high']) G[k].gain.setTargetAtTime(fx.on.bass ? fx[k] : 0, now, 0.02); // the three Tone sliders
+  for (const k of ['bass', 'mid', 'high']) G[k].gain.setTargetAtTime(isOn('bass') ? fx[k] : 0, now, 0.02); // the three Tone sliders
   G.pre.gain.setTargetAtTime(on ? 10 ** (fx.gain / 20) : 1, now, 0.02);
 }
 function applySpread() {
-  if (!G) return; const now = ctx.currentTime, w = fx.on.s ? fx.spread / 100 : 1, active = w !== 1, fc = Math.max(10, fx.spreadLow);
+  if (!G) return; const now = ctx.currentTime, w = isOn('s') ? fx.spread / 100 : 1, active = w !== 1, fc = Math.max(10, fx.spreadLow);
   G.width.gain.setTargetAtTime(w, now, 0.02);
   for (const n of G.sCut) n.frequency.setTargetAtTime(fc, now, 0.05); // below this frequency the side signal is not widened
   G.sProc.gain.setTargetAtTime(active ? 1 : 0, now, 0.02); G.sBypass.gain.setTargetAtTime(active ? 0 : 1, now, 0.02);
 }
 const NOTE = { '1/4': 1, '1/8': 0.5, '1/8.': 0.75, '1/16': 0.25 };
 function delayTime() { // seconds; synced: a note value of the track's tempo (the tempo knob changes the pace of the music, so it changes the delay too)
-  if (fx.dSync && trackBpm) return Math.min(1.9, Math.max(0.03, 60 / trackBpm * NOTE[fx.dNote] / (fx.on.tp ? fx.tempo / 100 : 1)));
+  if (fx.dSync && trackBpm) return Math.min(1.9, Math.max(0.03, 60 / trackBpm * NOTE[fx.dNote] / (isOn('tp') ? fx.tempo / 100 : 1)));
   return fx.dTime / 1000;
 }
 function applyDelay() {
-  if (!G) return; const now = ctx.currentTime, mix = fx.on.d ? fx.dMix : 0, pp = fx.dPP / 100, fb = fx.dFb / 100, t = delayTime(), tn = fx.dTone;
+  if (!G) return; const now = ctx.currentTime, mix = isOn('d') ? fx.dMix : 0, pp = fx.dPP / 100, fb = fx.dFb / 100, t = delayTime(), tn = fx.dTone;
   G.dL.delayTime.setTargetAtTime(t, now, 0.05); G.dR.delayTime.setTargetAtTime(t, now, 0.05);
   G.gLL.gain.setTargetAtTime(1 - pp / 2, now, 0.03); G.gRL.gain.setTargetAtTime(pp / 2, now, 0.03); G.gRR.gain.setTargetAtTime(1 - pp, now, 0.03); // ping-pong: the echo starts on the left and bounces
   G.fbLL.gain.setTargetAtTime(fb * (1 - pp), now, 0.03); G.fbRR.gain.setTargetAtTime(fb * (1 - pp), now, 0.03);
@@ -1620,16 +1656,66 @@ function applyDelay() {
   if (mix > 0 && !G.dOn) { G.eqOut.connect(G.dPre); G.dOn = true; }
   if (mix === 0 && G.dOn) { G.eqOut.disconnect(G.dPre); G.dOn = false; }
 }
-function makeIR() { // noise that fades out and gets darker with time, with a denser start (early reflections)
-  const n = Math.floor(ctx.sampleRate * fx.rSize), b = ctx.createBuffer(2, n, ctx.sampleRate), early = ctx.sampleRate * 0.08;
+function makeIR() { // impulse response of the chosen type (the convolver evens out their loudness)
+  const sr = ctx.sampleRate, type = fx.rType, n = Math.floor(sr * fx.rSize), b = ctx.createBuffer(2, n, sr);
   for (let c = 0; c < 2; c++) {
     const d = b.getChannelData(c); let lp = 0;
-    for (let i = 0; i < n; i++) { const t = i / n; lp += (0.9 - 0.65 * Math.min(1, t * 1.5)) * ((Math.random() * 2 - 1) - lp); d[i] = lp * (1 - t) ** 3 * (i < early ? 2.5 : 1); }
+    const noise = () => Math.random() * 2 - 1;
+    if (type === 'spring') { // a spring: a train of short falling chirps that lose level, over a little band-limited hiss
+      const gap = Math.floor(sr * (c ? 0.041 : 0.035)), len = Math.floor(sr * 0.018);
+      for (let k = 0, at = gap; at < n; k++, at += gap + Math.floor(noise() * sr * 0.0015)) {
+        const amp = Math.pow(0.001, at / n); let ph = 0;
+        for (let i = 0; i < len && at + i < n; i++) { const u = i / len; ph += 2 * Math.PI * (4200 - 3800 * Math.sqrt(u)) / sr; d[at + i] += amp * Math.sin(ph) * Math.sin(Math.PI * u); }
+      }
+      for (let i = 0; i < n; i++) { lp += 0.35 * (noise() - lp); d[i] += lp * 0.18 * Math.pow(1 - i / n, 3); }
+    } else if (type === 'plate') { // dense from the first instant and stays bright
+      for (let i = 0; i < n; i++) { const t = i / n; lp += (0.97 - 0.3 * t) * (noise() - lp); d[i] = lp * Math.exp(-5 * t) * (1 - t); }
+    } else if (type === 'room') { // a few strong early reflections, then a short dark tail
+      for (let i = 0; i < n; i++) { const t = i / n; lp += 0.45 * (noise() - lp); d[i] = lp * Math.exp(-9 * t) * (1 - t) * 0.6; }
+      for (let k = 0; k < 14; k++) { const at = Math.floor(sr * (0.004 + Math.random() * 0.045)); if (at < n) d[at] += (Math.random() < 0.5 ? -1 : 1) * (1 - at / (sr * 0.06)) * 1.4; }
+    } else { // hall: the sound builds up slowly and gets darker as it fades
+      const rise = sr * 0.035;
+      for (let i = 0; i < n; i++) { const t = i / n; lp += (0.9 - 0.65 * Math.min(1, t * 1.5)) * (noise() - lp); d[i] = lp * (1 - t) ** 3 * Math.min(1, i / rise); }
+    }
   }
   return b;
 }
+function makeCrackle() { // 7 s loop: faint hiss with sparse pops of very different strengths
+  const sr = ctx.sampleRate, n = sr * 7, b = ctx.createBuffer(2, n, sr);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * 0.012; }
+  for (let k = 0; k < 75; k++) {
+    const at = Math.floor(Math.random() * (n - 200)), amp = 0.08 + Math.pow(Math.random(), 4) * 0.8, len = 20 + Math.random() * 100, pan = Math.random();
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c), a = amp * (c ? pan : 1 - pan * 0.6); for (let i = 0; i < len; i++) d[at + i] += (Math.random() * 2 - 1) * a * Math.exp(-5 * i / len); }
+  }
+  return b;
+}
+function applyMod() {
+  if (!G) return; const now = ctx.currentTime, on = isOn('mod'), t = fx.mType, d = fx.mDepth / 100, set = (p, v) => p.setTargetAtTime(v, now, 0.04);
+  const trem = on && t === 'tremolo', sweep = on && !trem, fl = t === 'flanger';
+  set(G.lfo.frequency, fx.mRate);
+  set(G.mDry.gain, trem ? 0 : sweep ? 0.75 : 1); set(G.mWet.gain, sweep ? 0.7 : 0); set(G.mTremG.gain, trem ? 1 : 0);
+  set(G.mTrem.gain, 1 - d / 2); set(G.lfoT.gain, trem ? d / 2 : 0);
+  set(G.mL.delayTime, fl ? 0.006 : 0.018); set(G.mR.delayTime, fl ? 0.006 : 0.018);
+  const depth = sweep ? d * (fl ? 0.003 : 0.005) : 0; set(G.lfoL.gain, depth); set(G.lfoR.gain, -depth);
+  set(G.mFbL.gain, sweep && fl ? 0.6 : 0); set(G.mFbR.gain, sweep && fl ? 0.6 : 0);
+}
+let satAmount = -1;
+function applyLofi() {
+  if (!G) return; const now = ctx.currentTime, on = isOn('lofi'), sat = on ? fx.sat / 100 : 0, wow = on ? fx.wow / 100 : 0, set = (p, v) => p.setTargetAtTime(v, now, 0.04);
+  if (sat !== satAmount) {
+    satAmount = sat;
+    if (!sat) G.sat.curve = null;
+    else { const k = 1 + 4 * sat, c = new Float32Array(2048); for (let i = 0; i < c.length; i++) c[i] = Math.tanh(k * (i / 1023.5 - 1)) / Math.tanh(k); G.sat.curve = c; }
+  }
+  set(G.satGain.gain, 1 / (1 + 1.5 * sat)); set(G.satTone.frequency, 20000 * Math.pow(0.35, sat));
+  set(G.wow.delayTime, wow ? 0.008 : 0); set(G.wowD.gain, wow * 0.0028); set(G.fluD.gain, wow * 0.00025);
+  applyCrackle();
+}
+function applyCrackle() { // only while the music plays, and it follows the volume knob
+  if (G) G.crk.gain.setTargetAtTime(isOn('lofi') && !audio.paused ? fx.crackle / 100 * 0.45 * audio.volume : 0, ctx.currentTime, 0.04);
+}
 function applyReverb(rebuild) {
-  if (!G) return; const mix = fx.on.r ? fx.rMix : 0, now = ctx.currentTime;
+  if (!G) return; const mix = isOn('r') ? fx.rMix : 0, now = ctx.currentTime;
   if (rebuild || !G.conv.buffer) G.conv.buffer = makeIR();
   G.rPre.delayTime.setTargetAtTime(fx.rPre / 1000, now, 0.03);
   G.rHP.frequency.setTargetAtTime(fx.rLo, now, 0.05); G.damp.frequency.setTargetAtTime(fx.rHi, now, 0.05); // frequency range of the reverb
@@ -1645,7 +1731,7 @@ const setEngNote = (t) => { const e = document.getElementById('engNote'); if (e)
 function engineSync() { if (G && G.eng && (ENG.state === 'live' || ENG.state === 'starting')) G.eng.port.postMessage(Object.assign({ type: 'sync' }, engPos())); }
 function updateEngine() { // called when tempo / pitch / their switch change, and when a track starts
   if (!G || !G.eng) return;
-  const t = queue[qi], want = fx.on.tp && (fx.tempo !== 100 || fx.pitch !== 0) && t;
+  const t = queue[qi], want = isOn('tp') && (fx.tempo !== 100 || fx.pitch !== 0) && t;
   if (!want) { disengage(); setEngNote(''); return; }
   if (!(audio.duration > 0)) { setTimeout(updateEngine, 400); return; }
   if (audio.duration > 600) { setEngNote('Standard mode (tracks over 10 min)'); return; }
@@ -1681,8 +1767,8 @@ function disengage() { // back to the element's own sound (also frees the memory
   if (G && G.eng) { const now = ctx.currentTime; G.elGain.gain.setTargetAtTime(1, now, 0.02); G.engGain.gain.setTargetAtTime(0, now, 0.02); setTimeout(() => { if (ENG.token === tk) G.eng.port.postMessage({ type: 'stop' }); }, 250); }
   applyTempo(); applyPitch();
 }
-function applyAll() { applyTempo(); applyPitch(); applyEq(); applySpread(); applyDelay(); applyReverb(true); }
-const APPLY = { tp: () => { applyTempo(); applyPitch(); updateEngine(); }, d: applyDelay, r: () => applyReverb(false), s: applySpread, eq: applyEq, bass: applyEq };
+function applyAll() { applyTempo(); applyPitch(); applyEq(); applySpread(); applyDelay(); applyReverb(true); applyMod(); applyLofi(); }
+const APPLY = { tp: () => { applyTempo(); applyPitch(); updateEngine(); }, d: applyDelay, r: () => applyReverb(false), s: applySpread, eq: applyEq, bass: applyEq, mod: applyMod, lofi: applyLofi };
 
 const sgn = (v) => (v > 0 ? '+' : '');
 const fmtHz = (f) => (f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 0 : 1) + ' kHz' : Math.round(f) + ' Hz');
@@ -1690,6 +1776,7 @@ const FXF = {
   dMix: ['Mix', 0, 100, 1, (v) => v + '%'], dTime: ['Time', 50, 800, 10, (v) => v + ' ms'], dFb: ['Feedback', 0, 70, 1, (v) => v + '%'],
   dPP: ['Ping-pong', 0, 100, 1, (v) => v + '%'], dTone: ['Tone', -100, 100, 1, (v) => (v === 0 ? 'Flat' : (v < 0 ? 'Dark ' : 'Bright ') + Math.abs(v) + '%')],
   rMix: ['Mix', 0, 100, 1, (v) => v + '%'], rSize: ['Size', 0.5, 4, 0.1, (v) => v.toFixed(1) + ' s'], rPre: ['Pre-delay', 0, 200, 1, (v) => v + ' ms'],
+  sat: ['Tape saturation', 0, 100, 1, (v) => v + '%'], wow: ['Wow & flutter', 0, 100, 1, (v) => v + '%'], crackle: ['Vinyl crackle', 0, 100, 1, (v) => v + '%'],
   spreadLow: ['Bass centred', 0, 300, 10, (v) => (v ? v + ' Hz' : 'Off')],
   gain: ['Gain', -12, 12, 0.5, (v) => sgn(v) + v.toFixed(1) + ' dB'],
   bass: ['Bass', -12, 12, 0.5, (v) => sgn(v) + v], mid: ['Mid', -12, 12, 0.5, (v) => sgn(v) + v], high: ['High', -12, 12, 0.5, (v) => sgn(v) + v]
@@ -1700,24 +1787,25 @@ const head = (title, id) => `<div class="sec"><span>${title}</span><button class
 function knobHtml(id, label) {
   return `<div class="knob" data-knob="${id}" role="slider" tabindex="0" aria-label="${label}"><svg viewBox="0 0 48 48"><path class="kT" fill="none" stroke="var(--surface2)" stroke-width="4" stroke-linecap="round"/><path class="kV" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="24" r="12" fill="var(--surface2)"/><line class="kP" x1="24" y1="24" stroke="var(--text)" stroke-width="2.5" stroke-linecap="round"/></svg></div>`;
 }
+const seg = (key, items) => `<div class="seg fxtype" data-fxseg="${key}">${items.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('')}</div>`;
 const knobUnit = (id, label) => `<div class="knobbox"><span class="cap">${label}</span>${knobHtml(id, label)}<output id="o-${id}"></output></div>`;
 
 // ---- presets for everything except the equalizer (tempo, pitch, delay, reverb, bass, stereo)
-const FXP_KEYS = ['tempo', 'pitch', 'dMix', 'dTime', 'dFb', 'dPP', 'dTone', 'dSync', 'dNote', 'rMix', 'rSize', 'rPre', 'rLo', 'rHi', 'spread', 'spreadLow', 'bass', 'mid', 'high'];
-const FXP_SECS = ['tp', 'd', 'r', 's', 'bass'];
+const FXP_KEYS = ['tempo', 'pitch', 'dMix', 'dTime', 'dFb', 'dPP', 'dTone', 'dSync', 'dNote', 'rMix', 'rSize', 'rPre', 'rLo', 'rHi', 'spread', 'spreadLow', 'bass', 'mid', 'high', 'rType', 'mType', 'mRate', 'mDepth', 'sat', 'wow', 'crackle'];
+const FXP_SECS = ['tp', 'd', 'r', 's', 'bass', 'mod', 'lofi'];
 const fxpBase = () => { const o = {}; for (const k of FXP_KEYS) o[k] = FX_DEFAULT[k]; return o; };
 const FXP_RAW = {
   'Default': [{}, []],
-  'Vaporwave': [{ tempo: 80, pitch: -3, dMix: 22, dTime: 375, dFb: 38, dPP: 30, dTone: -45, rMix: 38, rSize: 3, rPre: 20, rLo: 150, rHi: 6000, spread: 130, spreadLow: 140, bass: 4, mid: -2, high: -5 }, ['tp', 'd', 'r', 's', 'bass']],
-  'Dream pop': [{ dMix: 26, dTime: 420, dFb: 42, dPP: 45, dTone: -30, rMix: 46, rSize: 3.5, rPre: 28, rLo: 120, rHi: 9000, spread: 150, bass: 1, mid: -1, high: 3 }, ['d', 'r', 's', 'bass']],
-  'Shoegaze': [{ dMix: 22, dTime: 300, dFb: 48, dPP: 20, dTone: -20, rMix: 62, rSize: 4, rPre: 12, rLo: 100, rHi: 10000, spread: 185, bass: 3, mid: 2, high: -2 }, ['d', 'r', 's', 'bass']],
-  'Ambient': [{ dMix: 32, dTime: 650, dFb: 58, dPP: 70, dTone: -50, rMix: 72, rSize: 4, rPre: 40, rLo: 160, rHi: 7000, spread: 170, bass: 2, mid: -3, high: -1 }, ['d', 'r', 's', 'bass']],
-  'Dub': [{ dMix: 48, dTime: 460, dFb: 64, dPP: 0, dTone: -35, rMix: 18, rSize: 1.8, rPre: 5, rLo: 200, rHi: 5000, bass: 7, mid: -2, high: -3 }, ['d', 'r', 'bass']],
-  'Slapback': [{ dMix: 38, dTime: 115, dFb: 6, dPP: 0, dTone: 12, bass: -2, mid: 2, high: 1 }, ['d', 'bass']],
-  'Surf': [{ dMix: 14, dTime: 95, dFb: 18, rMix: 48, rSize: 2.2, rPre: 8, rLo: 180, rHi: 7500, spread: 115, bass: -1, mid: 1, high: 5 }, ['d', 'r', 's', 'bass']],
-  'Post-rock': [{ dMix: 30, dTime: 500, dFb: 52, dPP: 35, dTone: -15, rMix: 52, rSize: 3.2, rPre: 25, rLo: 100, rHi: 11000, spread: 140, bass: 3, mid: -1, high: 2 }, ['d', 'r', 's', 'bass']],
-  'Chillwave': [{ tempo: 95, pitch: -1, dMix: 24, dTime: 340, dFb: 40, dPP: 38, dTone: -38, rMix: 40, rSize: 2.8, rPre: 18, rLo: 130, rHi: 7000, spread: 145, bass: 4, mid: -1, high: -4 }, ['tp', 'd', 'r', 's', 'bass']],
-  'Slowed + reverb': [{ tempo: 85, pitch: -2.5, rMix: 58, rSize: 3.6, rPre: 22, rLo: 140, rHi: 8000, spread: 125, bass: 4, mid: -1, high: -3 }, ['tp', 'r', 's', 'bass']]
+  'Vaporwave': [{ tempo: 80, pitch: -3, dMix: 22, dTime: 375, dFb: 38, dPP: 30, dTone: -45, rMix: 38, rSize: 3, rPre: 20, rLo: 150, rHi: 6000, spread: 130, spreadLow: 140, bass: 4, mid: -2, high: -5, rType: 'plate', mType: 'chorus', mRate: 0.5, mDepth: 55, sat: 25, wow: 35 }, ['tp', 'd', 'r', 's', 'bass', 'mod', 'lofi']],
+  'Dream pop': [{ dMix: 26, dTime: 420, dFb: 42, dPP: 45, dTone: -30, rMix: 46, rSize: 3.5, rPre: 28, rLo: 120, rHi: 9000, spread: 150, bass: 1, mid: -1, high: 3, rType: 'plate', mType: 'chorus', mRate: 0.8, mDepth: 50 }, ['d', 'r', 's', 'bass', 'mod']],
+  'Shoegaze': [{ dMix: 22, dTime: 300, dFb: 48, dPP: 20, dTone: -20, rMix: 62, rSize: 4, rPre: 12, rLo: 100, rHi: 10000, spread: 185, bass: 3, mid: 2, high: -2, rType: 'hall', mType: 'chorus', mRate: 0.4, mDepth: 70, sat: 35 }, ['d', 'r', 's', 'bass', 'mod', 'lofi']],
+  'Ambient': [{ dMix: 32, dTime: 650, dFb: 58, dPP: 70, dTone: -50, rMix: 72, rSize: 4, rPre: 40, rLo: 160, rHi: 7000, spread: 170, bass: 2, mid: -3, high: -1, rType: 'hall', mType: 'chorus', mRate: 0.3, mDepth: 35 }, ['d', 'r', 's', 'bass', 'mod']],
+  'Dub': [{ dMix: 48, dTime: 460, dFb: 64, dPP: 0, dTone: -35, rMix: 18, rSize: 1.8, rPre: 5, rLo: 200, rHi: 5000, bass: 7, mid: -2, high: -3, rType: 'spring', sat: 20 }, ['d', 'r', 'bass', 'lofi']],
+  'Slapback': [{ dMix: 38, dTime: 115, dFb: 6, dPP: 0, dTone: 12, bass: -2, mid: 2, high: 1, sat: 20 }, ['d', 'bass', 'lofi']],
+  'Surf': [{ dMix: 14, dTime: 95, dFb: 18, rMix: 48, rSize: 2.2, rPre: 8, rLo: 180, rHi: 7500, spread: 115, bass: -1, mid: 1, high: 5, rType: 'spring', mType: 'tremolo', mRate: 5.5, mDepth: 55 }, ['d', 'r', 's', 'bass', 'mod']],
+  'Post-rock': [{ dMix: 30, dTime: 500, dFb: 52, dPP: 35, dTone: -15, rMix: 52, rSize: 3.2, rPre: 25, rLo: 100, rHi: 11000, spread: 140, bass: 3, mid: -1, high: 2, rType: 'hall' }, ['d', 'r', 's', 'bass']],
+  'Chillwave': [{ tempo: 95, pitch: -1, dMix: 24, dTime: 340, dFb: 40, dPP: 38, dTone: -38, rMix: 40, rSize: 2.8, rPre: 18, rLo: 130, rHi: 7000, spread: 145, bass: 4, mid: -1, high: -4, rType: 'room', mType: 'chorus', mRate: 0.6, mDepth: 45, sat: 20, wow: 30, crackle: 15 }, ['tp', 'd', 'r', 's', 'bass', 'mod', 'lofi']],
+  'Slowed + reverb': [{ tempo: 85, pitch: -2.5, rMix: 58, rSize: 3.6, rPre: 22, rLo: 140, rHi: 8000, spread: 125, bass: 4, mid: -1, high: -3, rType: 'hall', crackle: 12 }, ['tp', 'r', 's', 'bass', 'lofi']]
 };
 const FXP = {}; for (const [n, [v, on]] of Object.entries(FXP_RAW)) FXP[n] = { vals: Object.assign(fxpBase(), v), on };
 let userFxp = {};
@@ -1732,7 +1820,7 @@ function matchFxp() {
   for (const [n, p] of Object.entries(allFxp())) if (FXP_KEYS.every((k) => p.vals[k] === c.vals[k]) && FXP_SECS.every((x) => p.on.includes(x) === c.on.includes(x))) return n;
   return '';
 }
-function applyFxp(p) { for (const k of FXP_KEYS) fx[k] = p.vals[k]; for (const x of FXP_SECS) fx.on[x] = p.on.includes(x); applyAll(); updateEngine(); syncFx(); saveFx(); }
+function applyFxp(p) { fxBypass = false; for (const k of FXP_KEYS) fx[k] = p.vals[k]; for (const x of FXP_SECS) fx.on[x] = p.on.includes(x); applyAll(); updateEngine(); syncFx(); saveFx(); }
 function renderFxpSel() {
   const opt = (n) => `<option value="${esc(n)}">${esc(n)}</option>`;
   $('#fxpSel').innerHTML = '<option value="">Custom</option><optgroup label="Built-in">' + Object.keys(FXP).map(opt).join('') + '</optgroup>' +
@@ -1754,18 +1842,19 @@ function syncBpm() {
 
 function buildFx() {
   $('#fxlist').innerHTML =
-    `<div class="blk" data-blk="fxp"><div class="sec"><span>Effects presets</span></div>
+    `<div class="fxbar"><button class="chip" id="fxBypassBtn" aria-pressed="false">Bypass</button><span class="lim" id="limLamp" title="Lights up when the limiter has to hold the level back"><i></i>Limiter</span></div>
+     <div class="blk" data-blk="fxp"><div class="sec"><span>Effects presets</span></div>
        <div class="presetrow"><select id="fxpSel" aria-label="Effects preset"></select><button class="chip" id="fxpSave">Save…</button><button class="chip" id="fxpDel">Delete</button></div>
        <div class="savebox" id="fxpBox" hidden><input type="text" id="fxpName" maxlength="24" placeholder="Preset name"><button class="chip prim" id="fxpOk">Save</button><button class="chip" id="fxpCancel">Cancel</button></div></div>
      <div class="blk" data-blk="tp">${head('Tempo &amp; Pitch', 'tp')}<div class="duo2">${knobUnit('tempo', 'Tempo')}${knobUnit('pitch', 'Pitch')}</div><div class="engnote" id="engNote"></div></div>
-     <div class="duo">
-       <div class="blk" data-blk="d">${head('Delay', 'd')}${row('dMix')}${row('dTime')}${row('dFb')}${row('dPP')}${row('dTone')}
+     <div class="blk" data-blk="mod">${head('Modulation', 'mod')}${seg('mType', [['chorus', 'Chorus'], ['flanger', 'Flanger'], ['tremolo', 'Tremolo']])}<div class="duo2">${knobUnit('mRate', 'Rate')}${knobUnit('mDepth', 'Depth')}</div></div>
+     <div class="blk" data-blk="d">${head('Delay', 'd')}${row('dMix')}${row('dTime')}${row('dFb')}${row('dPP')}${row('dTone')}
          <div class="syncrow"><button class="chip" id="dSyncBtn" data-fxtog="dSync">Sync to tempo</button><div class="seg" data-fxseg="dNote"><button data-v="1/4">1/4</button><button data-v="1/8">1/8</button><button data-v="1/8.">1/8·</button><button data-v="1/16">1/16</button></div></div>
          <small id="bpmRead"></small></div>
-       <div class="blk" data-blk="r">${head('Reverb', 'r')}${row('rMix')}${row('rSize')}${row('rPre')}
+     <div class="blk" data-blk="r">${head('Reverb', 'r')}${seg('rType', [['room', 'Room'], ['hall', 'Hall'], ['plate', 'Plate'], ['spring', 'Spring']])}${row('rMix')}${row('rSize')}${row('rPre')}
          <div class="rngrow"><span>Range</span><output id="o-rRange"></output></div>
          <div class="dual" id="rRange" title="Double-click to reset"><div class="dtrack"><div class="dfill"></div></div><button class="dh" data-h="lo" role="slider" aria-label="Reverb low cut"></button><button class="dh" data-h="hi" role="slider" aria-label="Reverb high cut"></button></div></div>
-     </div>
+     <div class="blk" data-blk="lofi">${head('Lo-Fi', 'lofi')}${row('sat')}${row('wow')}${row('crackle')}</div>
      <div class="duo">
        <div class="blk" data-blk="bass">${head('Tone', 'bass')}<div class="tone3">${toneBand('bass')}${toneBand('mid')}${toneBand('high')}</div></div>
        <div class="blk" data-blk="s">${head('Stereo', 's')}<div class="knobbox">${knobHtml('spread', 'Stereo spread')}<output id="o-spread"></output></div>${row('spreadLow')}</div>
@@ -1778,7 +1867,13 @@ function buildFx() {
      </div>`;
   const L = $('#fxlist'), unit = (b) => { const e = L.querySelector('[data-blk="' + b + '"]'); return e.parentElement !== L ? e.parentElement : e; };
   const sep = document.createElement('div'); sep.className = 'fxsep'; sep.textContent = 'Effects';
-  L.appendChild(unit('eq')); L.appendChild(sep); ['fxp', 'bass', 'tp', 'd'].forEach((b) => L.appendChild(unit(b)));
+  L.appendChild(unit('eq')); L.appendChild(sep); ['fxp', 'bass', 'tp', 'mod', 'd', 'r', 'lofi'].forEach((b) => L.appendChild(unit(b)));
+  L.prepend(L.querySelector('.fxbar'));
+  // the 10-band equalizer is folded unless opened (remembered)
+  const eqb = L.querySelector('[data-blk=eq]'), title = eqb.querySelector('.sec span'), fold = document.createElement('button');
+  fold.className = 'eqfold'; fold.id = 'eqFold'; fold.textContent = 'Equalizer · 10 bands'; title.replaceWith(fold);
+  let open = false; try { open = localStorage.getItem('eqOpen') === '1'; } catch {}
+  eqb.classList.toggle('folded', !open); fold.setAttribute('aria-expanded', open);
   renderPresetSel(); renderFxpSel(); syncFx();
 }
 function setFill(inp) { inp.style.setProperty('--p', ((inp.value - inp.min) / (inp.max - inp.min) * 100) + '%'); }
@@ -1787,6 +1882,8 @@ const arc = (a, b, r) => `M ${pt(a, r)} A ${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 $
 // knobs: drag up/down, mouse wheel, arrow keys, double-click to reset
 const KNOBS = {
   tempo:  { min: 50, max: 150, step: 1,   origin: 100, reset: 100, fmt: (v) => v + '%',                                        apply: () => { applyTempo(); updateEngine(); applyDelay(); } },
+  mRate:  { min: 0.1, max: 10,  step: 0.1, origin: 0.1, reset: 1.2, fmt: (v) => v.toFixed(1) + ' Hz',                       apply: () => applyMod() },
+  mDepth: { min: 0,  max: 100, step: 1,   origin: 0,   reset: 50,  fmt: (v) => v + '%',                                        apply: () => applyMod() },
   pitch:  { min: -5, max: 5,   step: 0.1, origin: 0,   reset: 0,   fmt: (v) => sgn(v) + v.toFixed(1) + ' st',                  apply: () => { applyPitch(); updateEngine(); } },
   spread: { min: 0,  max: 200, step: 5,   origin: 100, reset: 100, fmt: (v) => v + '%',                                        apply: () => applySpread() }
 };
@@ -1838,6 +1935,7 @@ function syncFx() {
   const synced = fx.dSync && trackBpm > 0, ti = document.querySelector('#fxlist input[data-k=dTime]');
   ti.disabled = synced; if (synced) $('#o-dTime').textContent = Math.round(delayTime() * 1000) + ' ms';
   drawKnobs(); drawDual(); syncPresetSel(); syncFxp(); syncBpm();
+  $('#fxBypassBtn').setAttribute('aria-pressed', fxBypass); $('#fxlist').classList.toggle('bypassed', fxBypass);
 }
 $('#fxlist').addEventListener('input', (e) => {
   const inp = e.target, k = inp.dataset.k;
@@ -1846,6 +1944,7 @@ $('#fxlist').addEventListener('input', (e) => {
     fx[k] = +inp.value;
     if (k === 'dMix' || k === 'dTime' || k === 'dFb' || k === 'dPP' || k === 'dTone') applyDelay();
     else if (k === 'rMix' || k === 'rPre') applyReverb(false);
+    else if (k === 'sat' || k === 'wow' || k === 'crackle') applyLofi();
     else if (k === 'spreadLow') applySpread(); else if (k === 'gain' || k === 'bass' || k === 'mid' || k === 'high') applyEq();
   } else return;
   syncFx(); saveFx();
@@ -1862,7 +1961,13 @@ $('#fxlist').addEventListener('click', (e) => {
   const t = e.target.closest('[data-on]');
   if (t) { const id = t.dataset.on; fx.on[id] = !fx.on[id]; APPLY[id](); syncFx(); saveFx(); return; }
   const sg = e.target.closest('[data-fxseg] button');
-  if (sg) { fx[sg.closest('[data-fxseg]').dataset.fxseg] = sg.dataset.v; applyDelay(); syncFx(); saveFx(); return; }
+  if (sg) {
+    const k = sg.closest('[data-fxseg]').dataset.fxseg; fx[k] = sg.dataset.v;
+    if (k === 'rType') applyReverb(true); else if (k === 'mType') applyMod(); else applyDelay();
+    syncFx(); saveFx(); return;
+  }
+  if (e.target.id === 'fxBypassBtn') { fxBypass = !fxBypass; applyAll(); updateEngine(); syncFx(); return; }
+  if (e.target.id === 'eqFold') { const b = e.target.closest('.blk'), open = b.classList.toggle('folded') === false; e.target.setAttribute('aria-expanded', open); try { localStorage.setItem('eqOpen', open ? '1' : '0'); } catch {} return; }
   const tg = e.target.closest('[data-fxtog]');
   if (tg) { fx[tg.dataset.fxtog] = !fx[tg.dataset.fxtog]; applyDelay(); syncFx(); saveFx(); return; }
   const id = e.target.id;
@@ -1931,6 +2036,12 @@ $('#fxlist').addEventListener('keydown', (e) => {
     applyReverb(false); syncFx(); saveFx();
   }
 });
+setInterval(() => { // limiter lamp: only looked at while the Sound tab is on screen
+  if (!G || audio.paused || !$('#v-fx').classList.contains('on')) { $('#limLamp').classList.remove('hot'); return; }
+  if (G.lim.reduction < -0.5) { $('#limLamp').classList.add('hot'); limUntil = performance.now() + 900; }
+  else if (performance.now() > limUntil) $('#limLamp').classList.remove('hot');
+}, 120);
+let limUntil = 0;
 $('#scrollSpeed').addEventListener('dblclick', () => { st.scroll = 50; saveSt(); syncSettings(); }); // double-click on a slider = default value
 buildFx();
 
