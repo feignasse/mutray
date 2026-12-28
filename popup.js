@@ -2,7 +2,8 @@
 const { BrowserWindow, screen } = require('electron');
 const path = require('path');
 
-const W = 300, H = 76, MARGIN = 12;
+const BASE_W = 300, BASE_H = 76, MARGIN = 10;
+let W = BASE_W, H = BASE_H, zoom = 1; // follow the interface size of Settings
 let win = null, hideTimer = null, anim = null, closing = false;
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 
@@ -26,8 +27,9 @@ function fadeOut() {
     () => { if (win && !win.isDestroyed()) win.destroy(); win = null; closing = false; });
 }
 
-function show(data, seconds) {
+function show(data, seconds, scale = 1) {
   clearTimeout(hideTimer);
+  if (scale !== zoom) { hideNow(); zoom = scale; W = Math.round(BASE_W * scale); H = Math.round(BASE_H * scale); }
   const arm = () => { hideTimer = setTimeout(fadeOut, seconds * 1000); };
   if (win && !win.isDestroyed() && !closing) { win.webContents.send('popup-data', data); arm(); return; } // already visible: just update it
   if (win && !win.isDestroyed()) { clearInterval(anim); win.destroy(); win = null; closing = false; }
@@ -35,11 +37,12 @@ function show(data, seconds) {
   win = new BrowserWindow({
     width: W, height: H, x: p.x, y: p.y + 10, show: false, frame: false, resizable: false, movable: false, minimizable: false, maximizable: false,
     fullscreenable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true, backgroundColor: data.bg || '#000000',
-    webPreferences: { preload: path.join(__dirname, 'popup-preload.js'), contextIsolation: true, spellcheck: false, backgroundThrottling: false }
+    webPreferences: { partition: 'popup', zoomFactor: zoom, preload: path.join(__dirname, 'popup-preload.js'), contextIsolation: true, spellcheck: false, backgroundThrottling: false }
   });
   const w = win; w.setIgnoreMouseEvents(true);
   w.webContents.once('did-finish-load', () => {
     if (w.isDestroyed()) return;
+    w.webContents.setZoomFactor(zoom);
     w.webContents.send('popup-data', data); w.setOpacity(0); w.showInactive();
     animate(170, (t) => { if (!w.isDestroyed()) { w.setOpacity(ease(t)); w.setBounds({ x: p.x, y: Math.round(p.y + 10 * (1 - ease(t))), width: W, height: H }); } });
     arm();

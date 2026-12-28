@@ -130,7 +130,7 @@ nav button.on{color:var(--accent-text);background:var(--surface2)}
 .mqi{display:inline-block;white-space:nowrap;animation:mq var(--t,6s) ease-in-out infinite alternate}
 body.still .mqi{animation-play-state:paused}
 @keyframes mq{0%,14%{transform:translateX(0)}86%,100%{transform:translateX(calc(-1 * var(--d)))}}
-@media (prefers-reduced-motion:reduce){.mqi{animation:none}}
+
 /* EQ presets */
 .chips.pre{flex-wrap:wrap;gap:4px}
 .chip.active{background:var(--accent);color:var(--accent-ink)}
@@ -271,7 +271,7 @@ html,body{overscroll-behavior-x:none}
 .hd .play-hover:hover,.hd .play-hover:focus-visible{opacity:1} /* ... fully visible only when the icon itself is hovered (it plays right away) */
 .trow.now .play-hover{display:none}
 .nowbtn{display:none}
-.trow.now{margin:4px 0;padding:3px 8px 3px 4px;border-radius:12px;background:var(--surface2);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.trow.now{margin:4px 0;padding:3px 3px 3px 4px;border-radius:12px;background:var(--surface2);box-shadow:inset 0 0 0 1.5px var(--accent)}
 .trow.now .track{min-height:34px;padding:2px 6px}
 .trow.now .n{display:none}
 .trow.now .t{font-weight:700;font-size:13.5px;color:var(--accent-text)}
@@ -286,6 +286,9 @@ body.playing:not(.still) .trow.now .bars b:nth-child(3){animation-delay:.5s}
 .artist.playing > .hd .meta b,.album.playing > .hd .meta b{color:var(--accent-text)}
 .artist.playing > .hd .meta b::after,.album.playing > .hd .meta b::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:middle}
 .titlebar #tbPin.active{color:var(--accent-text)}
+.tone3{display:flex;justify-content:space-around}
+.fxsep{display:flex;align-items:center;gap:8px;margin:18px 0 4px;color:var(--accent-text);font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+.fxsep::before,.fxsep::after{content:"";flex:1;height:2px;border-radius:1px;background:var(--surface2)}
 .engnote{font-size:10.5px;color:var(--muted);margin-top:3px}
 .engnote:empty{display:none}
 
@@ -325,6 +328,21 @@ main[data-dir=l] .view.on{animation-duration:.12s}
 .dh{position:absolute;top:3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--text);cursor:ew-resize;touch-action:none}
 .dh:focus-visible{outline:2px solid var(--accent-text);outline-offset:1px}
 input[type=range]:disabled{opacity:.45}
+.ctx button[hidden]{display:none}
+/* v13: player controls centred on Play/Pause, small volume knob on the right */
+.ctrl{position:relative;justify-content:center!important}
+.ctrl .vol.vknob{position:absolute;right:0;top:50%;transform:translateY(-50%);width:32px;height:32px;padding:0;margin:0;flex:none;cursor:ns-resize;touch-action:none;border-radius:50%}
+.vknob svg{width:32px;height:32px;display:block;fill:none}
+.vknob:focus-visible{outline:2px solid var(--accent-text)}
+#title{cursor:context-menu}
+.cat{border:1px solid var(--surface2);border-radius:12px;background:var(--surface);margin:8px 0;padding:0 10px}
+.cat>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:10px 0;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--accent-text)}
+.cat>summary::-webkit-details-marker{display:none}
+.cat>summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .12s;margin-right:3px}
+.cat[open]>summary::after{transform:rotate(45deg)}
+.cat[open]{padding-bottom:8px}
+.about{margin:0 0 4px;font-size:12px;line-height:1.5;color:var(--muted);user-select:text}
+#scaleRow[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -349,7 +367,7 @@ input[type=range]:disabled{opacity:.45}
         <button class="icon-btn big" id="pp" aria-label="Play / pause"></button>
         <button class="icon-btn" id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
         <button class="icon-btn" id="repeat" aria-label="Repeat"></button>
-        <div class="vol"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg><input type="range" id="vol" min="0" max="100" value="80" aria-label="Volume"></div>
+        <div class="vol vknob" id="vol" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><svg viewBox="0 0 48 48"><path class="kT" fill="none" stroke="var(--surface2)" stroke-width="5" stroke-linecap="round"/><path class="kV" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round"/><circle cx="24" cy="24" r="12" fill="var(--surface2)"/><line class="kP" x1="24" y1="24" stroke="var(--text)" stroke-width="3" stroke-linecap="round"/></svg></div>
       </div>
     </div>
   </section>
@@ -368,6 +386,8 @@ input[type=range]:disabled{opacity:.45}
       <div class="opt"><span>Sort tracks by</span><div class="seg" data-seg="sortTracks"><button data-v="track">Track</button><button data-v="name">Name</button></div></div>
       <div class="opt"><span>List scroll speed</span><div class="ctl"><input type="range" id="scrollSpeed" min="20" max="100" step="5" aria-label="List scroll speed"><output id="o-scroll"></output></div></div>
       <div class="opt"><span>Open the player when a track starts<small>Starting music from the library switches to the Player tab</small></span><button class="tog" data-opt="autoPlayer"></button></div>
+      <div class="opt"><span>Click the cover to play / pause</span><button class="tog" data-opt="coverToggle"></button></div>
+      <div class="opt" id="scaleRow" hidden><span>Interface size<small>Window and new-track pop-up</small></span><div class="ctl"><input type="range" id="uiScale" min="50" max="150" step="5" aria-label="Interface size"><output id="o-uiScale"></output></div></div>
       <div class="opt"><span>Auto-scroll on expand<small>Scrolls the opened artist or album to the top</small></span><button class="tog" data-opt="autoScroll"></button></div>
 
       <div class="sec"><span>Appearance</span></div>
@@ -378,9 +398,11 @@ input[type=range]:disabled{opacity:.45}
 
       <div class="sec"><span>Window</span></div>
       <div class="opt"><span>Show the app in<small>Tray: opens from the notification icon. Taskbar: a normal window</small></span><div class="seg" data-seg="mode"><button data-v="tray">Tray</button><button data-v="taskbar">Taskbar</button></div></div>
-      <div class="opt"><span>Keep window on top<small>Stays open and in front of other windows</small></span><button class="tog" data-opt="pin"></button></div>
+      <div class="opt"><span>Keep window on top<small>Click: a right click on the tray icon opens it and it stays on top, a second one closes it. On: always shown</small></span><div class="seg" data-seg="pinMode"><button data-v="off">Off</button><button data-v="click">Click</button><button data-v="on">On</button></div></div>
       <div class="opt" id="swapRow"><span>Swap mouse buttons<small>Left click opens the window, right click plays / pauses</small></span><button class="tog" data-opt="swapClicks"></button></div>
       <div class="opt"><span>Track pop-up<small>Shown when a track starts while the window is closed or minimized</small></span><div class="seg" data-seg="popupSec"><button data-v="0">Off</button><button data-v="2">2 s</button><button data-v="3">3 s</button><button data-v="4">4 s</button></div></div>
+      <div class="sec"><span>About MuTray</span></div>
+      <p class="about">MuTray was vibecoded with Claude by feignasse (github.com/feignasse).<br>The idea came on 28/11/2026 out of frustration with overly complex music players, and because a modern tray-based music player simply didn’t exist.</p>
     </div>
   </section>
 </main>
@@ -397,6 +419,7 @@ input[type=range]:disabled{opacity:.45}
   <button id="ctxNextTrack" role="menuitem"><svg viewBox="0 0 24 24"><path d="M4 10h12v2H4zm0-4h12v2H4zm0 8h8v2H4zm10 0v6l5-3z"/></svg><span>Play after current track</span></button>
   <button id="ctxNextAlbum" role="menuitem"><svg viewBox="0 0 24 24"><path d="M4 10h12v2H4zm0-4h12v2H4zm0 8h8v2H4zm10 0v6l5-3z"/></svg><span>Play after current album</span></button>
   <button id="ctxEdit" role="menuitem"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span id="ctxLabel">Edit metadata…</span></button>
+  <button id="ctxShow" role="menuitem"><svg viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z"/></svg><span>Show in File Explorer</span></button>
 </div>
 <div class="toast" id="toast" hidden></div>
 <div class="ov" id="edit" hidden>
@@ -411,7 +434,7 @@ input[type=range]:disabled{opacity:.45}
       <div class="f3 hide-artist"><label class="only-track">Track<input type="text" inputmode="numeric" id="e-track"></label><label>Disc<input type="text" inputmode="numeric" id="e-disc"></label><label>Year<input type="text" inputmode="numeric" id="e-year"></label></div>
       <label>Genre<input type="text" id="e-genre"></label>
     </div>
-    <div class="coverrow"><img id="e-cover" alt=""><div class="cbtns"><button class="chip" id="e-pick">Choose cover…</button><button class="chip" id="e-rm">Remove</button><small id="e-cnote"></small></div></div>
+    <div class="coverrow"><img id="e-cover" alt=""><div class="cbtns"><button class="chip" id="e-pick">Choose cover…</button><button class="chip" id="e-search" type="button" hidden>Search cover</button><button class="chip" id="e-rm">Remove</button><small id="e-cnote"></small></div></div>
     <p class="msg" id="e-msg"></p>
     <div class="btns"><button class="chip" id="e-cancel">Cancel</button><button class="chip prim" id="e-save">Save</button></div>
   </div>
@@ -738,11 +761,12 @@ const $ = (s) => document.querySelector(s);
 const audio = $('#audio');
 let uiHidden = false; // set by the main process: true while the window is closed to the tray
 const isHidden = () => document.hidden || uiHidden;
-const ST_DEFAULT = { autoScroll: false, norm: false, normLevel: 'strong', scroll: 50, swapClicks: false, popupSec: 0, mode: 'tray', sortAlbums: 'name', sortTracks: 'track', pin: false, autoPlayer: true };
+const ST_DEFAULT = { autoScroll: false, norm: false, normLevel: 'strong', scroll: 50, swapClicks: false, popupSec: 0, mode: 'tray', sortAlbums: 'name', sortTracks: 'track', pin: false, autoPlayer: true, pinMode: '', coverToggle: false, scale: 100 };
 let coverImg = null, coverThemeActive = false; // declared early: the theme code below may run before the player code
 let st = Object.assign({}, ST_DEFAULT);
 try { Object.assign(st, JSON.parse(localStorage.getItem('settings') || '{}')); } catch {}
 if (st.popupSec === 1) st.popupSec = 2; // the 1 s choice no longer exists
+if (!st.pinMode) st.pinMode = st.pin ? 'click' : 'off';
 const saveSt = () => { try { localStorage.setItem('settings', JSON.stringify(st)); } catch {} };
 const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
@@ -994,6 +1018,32 @@ function markNow() { // the playing track gets a big boxed row with a pause butt
   document.querySelectorAll('.artist.playing, .album.playing').forEach((e) => e.classList.remove('playing'));
   if (loc) { const a = $('#list').querySelector('.artist[data-a="' + loc[0] + '"]'); if (a) { a.classList.add('playing'); const al = a.querySelector('.album[data-l="' + loc[1] + '"]'); if (al) al.classList.add('playing'); } }
   document.querySelectorAll('.nowbtn').forEach((b) => { b.innerHTML = audio.paused ? PLAY : PAUSE; });
+  requestAnimationFrame(refreshAutoMq);
+}
+function rebuildKeepOpen() { // rebuild the Artists list without folding what is open
+  const list = $('#list'), sc = list.scrollTop, a = list.querySelector('.artist.open');
+  let open = null;
+  if (a) {
+    const A = tree[+a.dataset.a], al = a.querySelector('.album.open'), B = al && A.albums[+al.dataset.l];
+    open = { artist: A.name, album: B && B.name, files: (B ? B.tracks : A.albums.flatMap((x) => x.tracks)).map((t) => t.file) };
+  }
+  buildTree(); renderLib();
+  if (open) {
+    const moved = open.files.map((f) => fileIndex.get(f)).find(Boolean); // where the tracks are now (renamed artist or album)
+    let ai = tree.findIndex((x) => x.name === open.artist);
+    if (ai < 0 && moved) ai = moved[0];
+    const el = ai >= 0 && list.querySelector('.artist[data-a="' + ai + '"]');
+    if (el) {
+      expandArtist(el, ai);
+      if (open.album) {
+        let li = tree[ai].albums.findIndex((x) => x.name === open.album);
+        if (li < 0 && moved && moved[0] === ai) li = moved[1];
+        const al = li >= 0 && el.querySelector('.album[data-l="' + li + '"]'); if (al) expandAlbum(al);
+      }
+    }
+  }
+  if (queue.length) markNow();
+  list.scrollTop = sc; requestAnimationFrame(() => { list.scrollTop = sc; }); // after the automatic scroll of the expand
 }
 function revealCurrent() { // back on the library: open the album of the playing track and bring it into view
   const t = queue[qi], loc = t && fileIndex.get(t.file); if (!loc) return;
@@ -1195,23 +1245,22 @@ function setPanelBg(im) { // bottom strip of the cover, enlarged and blurred
   const g = c2.getContext('2d'); g.filter = 'blur(11px)'; g.drawImage(c, -16, -10, 176, 96);
   $('#v-play').style.setProperty('--blur-bg', 'url(' + c2.toDataURL('image/jpeg', 0.85) + ')');
 }
-function trayIcon() { // cover (rounded) + small play/pause badge, 64x64
+function trayIcon() { // the cover itself, edge to edge; grey and darker while paused
   const c = document.createElement('canvas'); c.width = c.height = 64;
-  const g = c.getContext('2d'), playing = !audio.paused;
-  g.save(); g.beginPath(); g.roundRect(0, 0, 64, 64, 12); g.clip();
-  const w = coverImg.naturalWidth, h = coverImg.naturalHeight, q = Math.min(w, h);
-  g.drawImage(coverImg, (w - q) / 2, (h - q) / 2, q, q, 0, 0, 64, 64);
-  g.restore();
-  g.fillStyle = '#000'; g.beginPath(); g.arc(46, 46, 18, 0, 7); g.fill();
-  g.fillStyle = playing ? '#ffc857' : '#a79fb8'; g.beginPath(); g.arc(46, 46, 15, 0, 7); g.fill();
-  g.fillStyle = playing ? '#2a1d00' : '#17131f';
-  if (playing) { g.fillRect(39, 39, 5, 14); g.fillRect(48, 39, 5, 14); }
-  else { g.beginPath(); g.moveTo(41, 38); g.lineTo(41, 54); g.lineTo(54, 46); g.fill(); }
+  const g = c.getContext('2d');
+  if (audio.paused) g.filter = 'grayscale(1) brightness(.65)';
+  if (coverImg) {
+    const w = coverImg.naturalWidth, h = coverImg.naturalHeight, m = Math.min(w, h);
+    g.drawImage(coverImg, (w - m) / 2, (h - m) / 2, m, m, 0, 0, 64, 64);
+  } else { // track without a picture (or nothing loaded): a note
+    g.fillStyle = '#2a2833'; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = '#e8b04a'; g.font = 'bold 46px Segoe UI Symbol, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('\u266B', 32, 35);
+  }
   return c.toDataURL('image/png');
 }
 function report() {
   const t = queue[qi];
-  window.api.state({ playing: !audio.paused, title: t ? t.title : '', artist: t ? t.artist : '', icon: coverImg && t ? trayIcon() : null });
+  window.api.state({ playing: !audio.paused, title: t ? t.title : '', artist: t ? t.artist : '', icon: trayIcon() });
 }
 window.api.onToggle(toggle);
 $('#quit').onclick = () => window.api.quit();
@@ -1222,7 +1271,32 @@ $('#prev').onclick = prev;
 $('#shuffle').onclick = () => { shuffle = !shuffle; shuffleOrder = null; if (shuffle && queue.length) ensureShuffle(qi); $('#shuffle').classList.toggle('active', shuffle); if (!nextTip.hidden) showTip(); };
 $('#repeat').onclick = () => { repeat = (repeat + 1) % 3; drawRepeat(); };
 function drawRepeat() { $('#repeat').innerHTML = repeat === 2 ? REP1 : REP; $('#repeat').classList.toggle('active', repeat > 0); }
-$('#vol').oninput = (e) => { audio.volume = e.target.value / 100; if (G) G.engVol.gain.setTargetAtTime(audio.volume, ctx.currentTime, 0.01); }; // the engine does not go through the element's own volume
+// volume knob: the position goes from 0 to 1, the gain is its square (finer steps near the bottom)
+const VOL_DEFAULT = Math.sqrt(0.8);
+let volPos = VOL_DEFAULT;
+function drawVol() {
+  const k = $('#vol'), a = -135 + 270 * volPos, p = (deg, r) => (24 + r * Math.sin(deg * Math.PI / 180)).toFixed(2) + ' ' + (24 - r * Math.cos(deg * Math.PI / 180)).toFixed(2);
+  const arcTo = (b) => `M ${p(-135, 19)} A 19 19 0 ${b + 135 > 180 ? 1 : 0} 1 ${p(b, 19)}`;
+  k.querySelector('.kT').setAttribute('d', arcTo(135)); k.querySelector('.kV').setAttribute('d', volPos > 0.001 ? arcTo(a) : '');
+  const [x, y] = p(a, 11).split(' '); k.querySelector('.kP').setAttribute('x2', x); k.querySelector('.kP').setAttribute('y2', y);
+  k.setAttribute('aria-valuenow', Math.round(volPos * 100));
+}
+function setVolume(pos) {
+  volPos = Math.max(0, Math.min(1, pos)); audio.volume = volPos * volPos;
+  if (G) G.engVol.gain.setTargetAtTime(audio.volume, ctx.currentTime, 0.01); // the engine does not go through the element's own volume
+  drawVol();
+}
+$('#vol').addEventListener('pointerdown', (e) => {
+  const k = $('#vol'); k.setPointerCapture(e.pointerId); k.focus();
+  const y0 = e.clientY, v0 = volPos, mv = (m) => setVolume(v0 + (y0 - m.clientY) / 130);
+  const up = () => { k.removeEventListener('pointermove', mv); k.removeEventListener('pointerup', up); };
+  k.addEventListener('pointermove', mv); k.addEventListener('pointerup', up);
+});
+$('#vol').addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); setVolume(volPos + (e.deltaY < 0 ? 0.04 : -0.04)); }, { passive: false });
+$('#vol').addEventListener('keydown', (e) => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); setVolume(volPos + d * 0.02); } });
+$('#vol').addEventListener('dblclick', () => setVolume(VOL_DEFAULT));
+drawVol();
+$('#stage').addEventListener('click', () => { if (st.coverToggle) toggle(); });
 audio.volume = 0.8;
 
 const seek = $('#seek');
@@ -1240,7 +1314,7 @@ function onVisible() {
   if (pending && queue[qi] === pending) { const t = pending; pending = null; analyze(t).then(startLoop); } else startLoop();
 }
 document.addEventListener('visibilitychange', () => { if (!isHidden()) onVisible(); });
-window.api.onVis((v, fresh) => { uiHidden = !v; document.body.classList.toggle('still', !v); if (v) { onVisible(); if (fresh && queue.length) tab('play'); } }); // fresh = reopened from the tray
+window.api.onVis((v, fresh) => { uiHidden = !v; document.body.classList.toggle('still', !v); if (!v && st.pinMode === 'on') setTimeout(keepShown, 60); if (v) { onVisible(); if (fresh && queue.length) tab('play'); } }); // fresh = reopened from the tray
 audio.onloadedmetadata = () => { $('#dur').textContent = fmt(audio.duration); };
 audio.onplay = audio.onpause = () => {
   document.body.classList.toggle('playing', !audio.paused); engineSync();
@@ -1394,7 +1468,7 @@ try {
 const saveUserPresets = () => { try { localStorage.setItem('eqPresets', JSON.stringify(userPresets)); } catch {} };
 
 const FX_DEFAULT = { tempo: 100, pitch: 0, dMix: 0, dTime: 300, dFb: 35, dPP: 0, dTone: 0, dSync: false, dNote: '1/8',
-  rMix: 0, rSize: 2, rPre: 0, rLo: 100, rHi: 8000, spread: 100, spreadLow: 120, gain: 0, bass: 0,
+  rMix: 0, rSize: 2, rPre: 0, rLo: 100, rHi: 8000, spread: 100, spreadLow: 120, gain: 0, bass: 0, mid: 0, high: 0,
   eq: zero10(), on: { tp: false, d: false, r: false, s: false, eq: false, bass: false } };
 let fx = JSON.parse(JSON.stringify(FX_DEFAULT));
 try {
@@ -1452,6 +1526,8 @@ function ensureGraph() {
       prev.connect(b); prev = b; return b;
     });
     G.bass = ctx.createBiquadFilter(); G.bass.type = 'lowshelf'; G.bass.frequency.value = 110; prev.connect(G.bass); prev = G.bass;
+    G.mid = ctx.createBiquadFilter(); G.mid.type = 'peaking'; G.mid.frequency.value = 1000; G.mid.Q.value = 0.8; prev.connect(G.mid); prev = G.mid;
+    G.high = ctx.createBiquadFilter(); G.high.type = 'highshelf'; G.high.frequency.value = 4500; prev.connect(G.high); prev = G.high;
     // stereo spread (mid/side): L = M + w*S, R = M - w*S; w = 1 is untouched, 0 is mono, 2 is extra wide
     G.sBypass = g(1); G.sProc = g(0); G.post = g(1);
     const sIn = ctx.createGain(); sIn.channelCount = 2; sIn.channelCountMode = 'explicit';
@@ -1518,7 +1594,7 @@ function applyPitch() {
 function applyEq() {
   if (!G) return; const on = fx.on.eq, now = ctx.currentTime;
   G.eq.forEach((b, i) => b.gain.setTargetAtTime(on ? fx.eq[i] : 0, now, 0.02));
-  G.bass.gain.setTargetAtTime(fx.on.bass ? fx.bass : 0, now, 0.02);
+  for (const k of ['bass', 'mid', 'high']) G[k].gain.setTargetAtTime(fx.on.bass ? fx[k] : 0, now, 0.02); // the three Tone sliders
   G.pre.gain.setTargetAtTime(on ? 10 ** (fx.gain / 20) : 1, now, 0.02);
 }
 function applySpread() {
@@ -1615,8 +1691,10 @@ const FXF = {
   dPP: ['Ping-pong', 0, 100, 1, (v) => v + '%'], dTone: ['Tone', -100, 100, 1, (v) => (v === 0 ? 'Flat' : (v < 0 ? 'Dark ' : 'Bright ') + Math.abs(v) + '%')],
   rMix: ['Mix', 0, 100, 1, (v) => v + '%'], rSize: ['Size', 0.5, 4, 0.1, (v) => v.toFixed(1) + ' s'], rPre: ['Pre-delay', 0, 200, 1, (v) => v + ' ms'],
   spreadLow: ['Bass centred', 0, 300, 10, (v) => (v ? v + ' Hz' : 'Off')],
-  gain: ['Gain', -12, 12, 0.5, (v) => sgn(v) + v.toFixed(1) + ' dB']
+  gain: ['Gain', -12, 12, 0.5, (v) => sgn(v) + v.toFixed(1) + ' dB'],
+  bass: ['Bass', -12, 12, 0.5, (v) => sgn(v) + v], mid: ['Mid', -12, 12, 0.5, (v) => sgn(v) + v], high: ['High', -12, 12, 0.5, (v) => sgn(v) + v]
 };
+const toneBand = (k) => { const [label, min, max, step] = FXF[k]; return `<div class="band"><output id="o-${k}"></output><div class="vs"><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" aria-label="${label}"></div><span>${label}</span></div>`; };
 const row = (k) => { const [label, min, max, step] = FXF[k]; return `<label class="fxrow"><span>${label}</span><output id="o-${k}"></output><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}"></label>`; };
 const head = (title, id) => `<div class="sec"><span>${title}</span><button class="tog" data-on="${id}" aria-label="${title} on/off"></button></div>`;
 function knobHtml(id, label) {
@@ -1625,21 +1703,21 @@ function knobHtml(id, label) {
 const knobUnit = (id, label) => `<div class="knobbox"><span class="cap">${label}</span>${knobHtml(id, label)}<output id="o-${id}"></output></div>`;
 
 // ---- presets for everything except the equalizer (tempo, pitch, delay, reverb, bass, stereo)
-const FXP_KEYS = ['tempo', 'pitch', 'dMix', 'dTime', 'dFb', 'dPP', 'dTone', 'dSync', 'dNote', 'rMix', 'rSize', 'rPre', 'rLo', 'rHi', 'spread', 'spreadLow', 'bass'];
+const FXP_KEYS = ['tempo', 'pitch', 'dMix', 'dTime', 'dFb', 'dPP', 'dTone', 'dSync', 'dNote', 'rMix', 'rSize', 'rPre', 'rLo', 'rHi', 'spread', 'spreadLow', 'bass', 'mid', 'high'];
 const FXP_SECS = ['tp', 'd', 'r', 's', 'bass'];
 const fxpBase = () => { const o = {}; for (const k of FXP_KEYS) o[k] = FX_DEFAULT[k]; return o; };
 const FXP_RAW = {
   'Default': [{}, []],
-  'Vaporwave': [{ tempo: 80, pitch: -3, dMix: 22, dTime: 375, dFb: 38, dPP: 30, dTone: -45, rMix: 38, rSize: 3, rPre: 20, rLo: 150, rHi: 6000, spread: 130, spreadLow: 140, bass: 3 }, ['tp', 'd', 'r', 's', 'bass']],
-  'Dream pop': [{ dMix: 26, dTime: 420, dFb: 42, dPP: 45, dTone: -30, rMix: 46, rSize: 3.5, rPre: 28, rLo: 120, rHi: 9000, spread: 150 }, ['d', 'r', 's']],
-  'Shoegaze': [{ dMix: 22, dTime: 300, dFb: 48, dPP: 20, dTone: -20, rMix: 62, rSize: 4, rPre: 12, rLo: 100, rHi: 10000, spread: 185, bass: 2 }, ['d', 'r', 's', 'bass']],
-  'Ambient': [{ dMix: 32, dTime: 650, dFb: 58, dPP: 70, dTone: -50, rMix: 72, rSize: 4, rPre: 40, rLo: 160, rHi: 7000, spread: 170 }, ['d', 'r', 's']],
-  'Dub': [{ dMix: 48, dTime: 460, dFb: 64, dPP: 0, dTone: -35, rMix: 18, rSize: 1.8, rPre: 5, rLo: 200, rHi: 5000, bass: 5 }, ['d', 'r', 'bass']],
-  'Slapback': [{ dMix: 38, dTime: 115, dFb: 6, dPP: 0, dTone: 12 }, ['d']],
-  'Surf': [{ dMix: 14, dTime: 95, dFb: 18, rMix: 48, rSize: 2.2, rPre: 8, rLo: 180, rHi: 7500, spread: 115 }, ['d', 'r', 's']],
-  'Post-rock': [{ dMix: 30, dTime: 500, dFb: 52, dPP: 35, dTone: -15, rMix: 52, rSize: 3.2, rPre: 25, rLo: 100, rHi: 11000, spread: 140, bass: 2 }, ['d', 'r', 's', 'bass']],
-  'Chillwave': [{ tempo: 95, pitch: -1, dMix: 24, dTime: 340, dFb: 40, dPP: 38, dTone: -38, rMix: 40, rSize: 2.8, rPre: 18, rLo: 130, rHi: 7000, spread: 145, bass: 3 }, ['tp', 'd', 'r', 's', 'bass']],
-  'Slowed + reverb': [{ tempo: 85, pitch: -2.5, rMix: 58, rSize: 3.6, rPre: 22, rLo: 140, rHi: 8000, spread: 125, bass: 3 }, ['tp', 'r', 's', 'bass']]
+  'Vaporwave': [{ tempo: 80, pitch: -3, dMix: 22, dTime: 375, dFb: 38, dPP: 30, dTone: -45, rMix: 38, rSize: 3, rPre: 20, rLo: 150, rHi: 6000, spread: 130, spreadLow: 140, bass: 4, mid: -2, high: -5 }, ['tp', 'd', 'r', 's', 'bass']],
+  'Dream pop': [{ dMix: 26, dTime: 420, dFb: 42, dPP: 45, dTone: -30, rMix: 46, rSize: 3.5, rPre: 28, rLo: 120, rHi: 9000, spread: 150, bass: 1, mid: -1, high: 3 }, ['d', 'r', 's', 'bass']],
+  'Shoegaze': [{ dMix: 22, dTime: 300, dFb: 48, dPP: 20, dTone: -20, rMix: 62, rSize: 4, rPre: 12, rLo: 100, rHi: 10000, spread: 185, bass: 3, mid: 2, high: -2 }, ['d', 'r', 's', 'bass']],
+  'Ambient': [{ dMix: 32, dTime: 650, dFb: 58, dPP: 70, dTone: -50, rMix: 72, rSize: 4, rPre: 40, rLo: 160, rHi: 7000, spread: 170, bass: 2, mid: -3, high: -1 }, ['d', 'r', 's', 'bass']],
+  'Dub': [{ dMix: 48, dTime: 460, dFb: 64, dPP: 0, dTone: -35, rMix: 18, rSize: 1.8, rPre: 5, rLo: 200, rHi: 5000, bass: 7, mid: -2, high: -3 }, ['d', 'r', 'bass']],
+  'Slapback': [{ dMix: 38, dTime: 115, dFb: 6, dPP: 0, dTone: 12, bass: -2, mid: 2, high: 1 }, ['d', 'bass']],
+  'Surf': [{ dMix: 14, dTime: 95, dFb: 18, rMix: 48, rSize: 2.2, rPre: 8, rLo: 180, rHi: 7500, spread: 115, bass: -1, mid: 1, high: 5 }, ['d', 'r', 's', 'bass']],
+  'Post-rock': [{ dMix: 30, dTime: 500, dFb: 52, dPP: 35, dTone: -15, rMix: 52, rSize: 3.2, rPre: 25, rLo: 100, rHi: 11000, spread: 140, bass: 3, mid: -1, high: 2 }, ['d', 'r', 's', 'bass']],
+  'Chillwave': [{ tempo: 95, pitch: -1, dMix: 24, dTime: 340, dFb: 40, dPP: 38, dTone: -38, rMix: 40, rSize: 2.8, rPre: 18, rLo: 130, rHi: 7000, spread: 145, bass: 4, mid: -1, high: -4 }, ['tp', 'd', 'r', 's', 'bass']],
+  'Slowed + reverb': [{ tempo: 85, pitch: -2.5, rMix: 58, rSize: 3.6, rPre: 22, rLo: 140, rHi: 8000, spread: 125, bass: 4, mid: -1, high: -3 }, ['tp', 'r', 's', 'bass']]
 };
 const FXP = {}; for (const [n, [v, on]] of Object.entries(FXP_RAW)) FXP[n] = { vals: Object.assign(fxpBase(), v), on };
 let userFxp = {};
@@ -1676,7 +1754,7 @@ function syncBpm() {
 
 function buildFx() {
   $('#fxlist').innerHTML =
-    `<div class="blk" data-blk="fxp"><div class="sec"><span>Presets</span></div>
+    `<div class="blk" data-blk="fxp"><div class="sec"><span>Effects presets</span></div>
        <div class="presetrow"><select id="fxpSel" aria-label="Effects preset"></select><button class="chip" id="fxpSave">Save…</button><button class="chip" id="fxpDel">Delete</button></div>
        <div class="savebox" id="fxpBox" hidden><input type="text" id="fxpName" maxlength="24" placeholder="Preset name"><button class="chip prim" id="fxpOk">Save</button><button class="chip" id="fxpCancel">Cancel</button></div></div>
      <div class="blk" data-blk="tp">${head('Tempo &amp; Pitch', 'tp')}<div class="duo2">${knobUnit('tempo', 'Tempo')}${knobUnit('pitch', 'Pitch')}</div><div class="engnote" id="engNote"></div></div>
@@ -1689,7 +1767,7 @@ function buildFx() {
          <div class="dual" id="rRange" title="Double-click to reset"><div class="dtrack"><div class="dfill"></div></div><button class="dh" data-h="lo" role="slider" aria-label="Reverb low cut"></button><button class="dh" data-h="hi" role="slider" aria-label="Reverb high cut"></button></div></div>
      </div>
      <div class="duo">
-       <div class="blk" data-blk="bass">${head('Bass', 'bass')}<div class="knobbox">${knobHtml('bass', 'Bass boost')}<output id="o-bass"></output></div></div>
+       <div class="blk" data-blk="bass">${head('Tone', 'bass')}<div class="tone3">${toneBand('bass')}${toneBand('mid')}${toneBand('high')}</div></div>
        <div class="blk" data-blk="s">${head('Stereo', 's')}<div class="knobbox">${knobHtml('spread', 'Stereo spread')}<output id="o-spread"></output></div>${row('spreadLow')}</div>
      </div>
      <div class="blk" data-blk="eq">${head('Equalizer', 'eq')}
@@ -1699,7 +1777,8 @@ function buildFx() {
        <div class="eq">${EQ_F.map((_, i) => `<div class="band"><output id="eo-${i}"></output><div class="vs"><input type="range" data-eq="${i}" min="-12" max="12" step="0.5" aria-label="${EQ_L[i]} Hz"></div><span>${EQ_L[i]}</span></div>`).join('')}</div>
      </div>`;
   const L = $('#fxlist'), unit = (b) => { const e = L.querySelector('[data-blk="' + b + '"]'); return e.parentElement !== L ? e.parentElement : e; };
-  ['fxp', 'eq', 'bass', 'tp', 'd'].forEach((b) => L.appendChild(unit(b)));
+  const sep = document.createElement('div'); sep.className = 'fxsep'; sep.textContent = 'Effects';
+  L.appendChild(unit('eq')); L.appendChild(sep); ['fxp', 'bass', 'tp', 'd'].forEach((b) => L.appendChild(unit(b)));
   renderPresetSel(); renderFxpSel(); syncFx();
 }
 function setFill(inp) { inp.style.setProperty('--p', ((inp.value - inp.min) / (inp.max - inp.min) * 100) + '%'); }
@@ -1709,7 +1788,6 @@ const arc = (a, b, r) => `M ${pt(a, r)} A ${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 $
 const KNOBS = {
   tempo:  { min: 50, max: 150, step: 1,   origin: 100, reset: 100, fmt: (v) => v + '%',                                        apply: () => { applyTempo(); updateEngine(); applyDelay(); } },
   pitch:  { min: -5, max: 5,   step: 0.1, origin: 0,   reset: 0,   fmt: (v) => sgn(v) + v.toFixed(1) + ' st',                  apply: () => { applyPitch(); updateEngine(); } },
-  bass:   { min: 0,  max: 12,  step: 0.5, origin: 0,   reset: 0,   fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB',     apply: () => applyEq() },
   spread: { min: 0,  max: 200, step: 5,   origin: 100, reset: 100, fmt: (v) => v + '%',                                        apply: () => applySpread() }
 };
 function drawKnobs() {
@@ -1734,7 +1812,7 @@ function drawDual() {
 function sameEq(a, b) { return a.length === b.length && a.every((v, i) => v === b[i]); }
 function allPresets() { return Object.assign({}, BUILTIN, userPresets); }
 function matchPreset() {
-  for (const [n, p] of Object.entries(allPresets())) if (sameEq(p.eq, fx.eq) && p.gain === fx.gain && p.bass === fx.bass) return n;
+  for (const [n, p] of Object.entries(allPresets())) if (sameEq(p.eq, fx.eq) && p.gain === fx.gain) return n;
   return '';
 }
 function renderPresetSel() {
@@ -1768,7 +1846,7 @@ $('#fxlist').addEventListener('input', (e) => {
     fx[k] = +inp.value;
     if (k === 'dMix' || k === 'dTime' || k === 'dFb' || k === 'dPP' || k === 'dTone') applyDelay();
     else if (k === 'rMix' || k === 'rPre') applyReverb(false);
-    else if (k === 'spreadLow') applySpread(); else if (k === 'gain') applyEq();
+    else if (k === 'spreadLow') applySpread(); else if (k === 'gain' || k === 'bass' || k === 'mid' || k === 'high') applyEq();
   } else return;
   syncFx(); saveFx();
 });
@@ -1776,7 +1854,7 @@ $('#fxlist').addEventListener('change', (e) => {
   if (e.target.dataset.k === 'rSize') applyReverb(true); // new impulse response when released
   if (e.target.id === 'presetSel' && e.target.value) {
     const p = allPresets()[e.target.value];
-    fx.eq = p.eq.slice(); fx.gain = p.gain; fx.bass = p.bass; applyEq(); syncFx(); saveFx();
+    fx.eq = p.eq.slice(); fx.gain = p.gain; applyEq(); syncFx(); saveFx();
   }
   if (e.target.id === 'fxpSel' && e.target.value) applyFxp(allFxp()[e.target.value]);
 });
@@ -1810,7 +1888,7 @@ function savePreset() {
   const name = $('#presetName').value.trim();
   if (!name) { $('#presetName').focus(); return; }
   if (name in BUILTIN) { $('#presetName').value = ''; $('#presetName').placeholder = 'Name used by a built-in preset'; return; }
-  userPresets[name] = { eq: fx.eq.slice(), gain: fx.gain, bass: fx.bass }; saveUserPresets();
+  userPresets[name] = { eq: fx.eq.slice(), gain: fx.gain }; saveUserPresets();
   $('#saveBox').hidden = true; renderPresetSel();
 }
 function setKnob(id, v) {
@@ -1854,7 +1932,6 @@ $('#fxlist').addEventListener('keydown', (e) => {
   }
 });
 $('#scrollSpeed').addEventListener('dblclick', () => { st.scroll = 50; saveSt(); syncSettings(); }); // double-click on a slider = default value
-$('#vol').addEventListener('dblclick', () => { $('#vol').value = 80; $('#vol').dispatchEvent(new Event('input')); });
 buildFx();
 
 /* ---------- long names scroll instead of overflowing ---------- */
@@ -1869,12 +1946,12 @@ function mqRun(el) {
 }
 function mqClear(el) { if (el.classList.contains('mq-run')) { el.classList.remove('mq-run'); el.textContent = el.textContent; } }
 let mqRow = null;
-function mqStop() { if (mqRow) { mqRow.querySelectorAll(MQ_TXT).forEach(mqClear); mqRow = null; } }
+function mqStop() { if (mqRow) { mqRow.querySelectorAll(MQ_TXT).forEach(mqClear); if (mqRow.closest('.trow.now')) requestAnimationFrame(refreshAutoMq); mqRow = null; } }
 function mqStart(row) { mqStop(); mqRow = row; row.querySelectorAll(MQ_TXT).forEach(mqRun); }
 $('#list').addEventListener('mouseover', (e) => { const r = e.target.closest('.row, .track'); if (r === mqRow) return; if (r) mqStart(r); else mqStop(); });
 $('#list').addEventListener('mouseleave', mqStop);
 // title / artist of the current track (Player tab and mini player) scroll on their own when too long
-function refreshAutoMq() { for (const id of ['#title', '#sub']) { const el = $(id); mqClear(el); mqRun(el); } }
+function refreshAutoMq() { for (const el of [$('#title'), $('#sub'), $('#list .trow.now .t')]) if (el) { mqClear(el); mqRun(el); } }
 
 /* ---------- tag editor ---------- */
 let edit = null;
@@ -1908,6 +1985,13 @@ $('#e-pick').onclick = async () => {
   $('#e-cnote').textContent = 'New cover, applied when you save' + (edit.files.length > 1 ? ' (' + edit.files.length + ' tracks).' : '.');
 };
 $('#e-rm').onclick = () => { if (!edit) return; edit.cover = { remove: true }; $('#e-cover').removeAttribute('src'); $('#e-cnote').textContent = 'The cover will be removed when you save.'; };
+$('#e-search').hidden = !window.api.openExternal;
+$('#e-search').onclick = () => { // "album art" + title or album + artist, in the default browser
+  if (!edit) return;
+  const v = (k) => $('#e-' + k).value.trim() || edit.orig[k] || '', artist = v('artist') || v('albumArtist');
+  const words = edit.mode === 'track' ? [v('title'), artist] : edit.mode === 'album' ? [v('album'), artist] : [artist];
+  window.api.openExternal('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(['album art', ...words].filter(Boolean).join(' ')));
+};
 $('#e-save').onclick = async () => {
   if (!edit) return;
   const changes = {};
@@ -1937,7 +2021,7 @@ async function applyEdited(trs, coverChanged) {
     queue = queue.map((q) => (q.file === tr.file ? tr : q));
     if (coverChanged) covers.delete(tr.file);
   }
-  const sc = $('#list').scrollTop; buildTree(); renderLib(); $('#list').scrollTop = sc;
+  rebuildKeepOpen();
   const cur = queue[qi];
   if (cur && trs.some((x) => x.file === cur.file)) {
     $('#title').textContent = cur.title; $('#sub').textContent = cur.artist + ' — ' + cur.album;
@@ -1975,13 +2059,23 @@ $('#list').addEventListener('contextmenu', (e) => {
   if (tr) { const al = tr.closest('.album'), A = tree[al.dataset.a].albums[al.dataset.l]; ctxTarget = { tracks: [A.tracks[+tr.dataset.i]], mode: 'track' }; label = 'Edit metadata…'; }
   else if (hd) { const al = hd.closest('.album'), A = tree[al.dataset.a].albums[al.dataset.l]; ctxTarget = { tracks: A.tracks, mode: 'album', label: A.name }; label = 'Edit album metadata…'; }
   else { const R = tree[+ah.closest('.artist').dataset.a]; ctxTarget = { tracks: R.albums.flatMap((x) => x.tracks), mode: 'artist', label: R.name }; label = 'Edit artist metadata…'; }
+  openCtx(e, label, true);
+});
+function openCtx(e, label, canQueue) {
   ctxTarget.files = ctxTarget.tracks.map((t) => t.file);
   $('#ctxLabel').textContent = label;
+  $('#ctxNextTrack').hidden = $('#ctxNextAlbum').hidden = !canQueue;
+  $('#ctxShow').hidden = !(window.api.showInFolder && ctxTarget.mode === 'track');
   const m = $('#ctx'); m.hidden = false;
   m.style.left = Math.max(4, Math.min(e.clientX, innerWidth - m.offsetWidth - 4)) + 'px';
   m.style.top = Math.max(4, Math.min(e.clientY, innerHeight - m.offsetHeight - 4)) + 'px';
-  $('#ctxNextTrack').focus();
+  (canQueue ? $('#ctxNextTrack') : $('#ctxEdit')).focus();
+}
+$('#title').addEventListener('contextmenu', (e) => { // Player: the title of the playing track
+  const t = queue[qi]; if (!t) return;
+  e.preventDefault(); ctxTarget = { tracks: [t], mode: 'track' }; openCtx(e, 'Edit metadata…', false);
 });
+$('#ctxShow').onclick = () => { const t = ctxTarget; hideCtx(); if (t) window.api.showInFolder(t.files[0]); };
 $('#ctxNextTrack').onclick = () => { const t = ctxTarget; hideCtx(); if (t) queueInsert(t.tracks, 'track'); };
 $('#ctxNextAlbum').onclick = () => { const t = ctxTarget; hideCtx(); if (t) queueInsert(t.tracks, 'album'); };
 $('#ctxEdit').onclick = () => { const t = ctxTarget; hideCtx(); if (t) openEditor(t.files, t.mode, t.label); };
@@ -1991,15 +2085,17 @@ window.addEventListener('blur', hideCtx);
 $('#list').addEventListener('scroll', hideCtx);
 
 /* ---------- settings ---------- */
-const sendCfg = () => window.api.settings({ swapClicks: st.swapClicks, popupSec: st.popupSec, mode: st.mode, pin: st.pin });
+const sendCfg = () => window.api.settings({ swapClicks: st.swapClicks, popupSec: st.popupSec, mode: st.mode, pin: st.pin, pinMode: st.pinMode, scale: st.scale });
 function applyModeUi() { // taskbar mode: a normal window, so it gets its own small title bar
   document.body.classList.toggle('taskbar', st.mode === 'taskbar');
   $('#swapRow').style.opacity = st.mode === 'taskbar' ? 0.4 : 1;
 }
 $('#tbMin').onclick = () => window.api.minimize();
-$('#tbPin').onclick = () => { st.pin = !st.pin; saveSt(); syncSettings(); sendCfg(); };
+$('#tbPin').onclick = () => { st.pin = !st.pin; st.pinMode = st.pin ? 'click' : 'off'; saveSt(); syncSettings(); sendCfg(); };
 $('#tbClose').onclick = () => window.api.quit();
 function syncSettings() {
+  $('#uiScale').value = st.scale; $('#o-uiScale').textContent = st.scale + ' %'; $('#scaleRow').hidden = !window.api.showInFolder; // needs the matching main process
+  $('#stage').style.cursor = st.coverToggle ? 'pointer' : '';
   document.querySelectorAll('#v-set .tog').forEach((b) => {
     const on = st[b.dataset.opt]; b.textContent = on ? 'On' : 'Off'; b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on);
   });
@@ -2020,7 +2116,23 @@ $('#v-set').addEventListener('click', (e) => {
   if (k === 'normMode') { st.norm = sb.dataset.v !== 'off'; if (st.norm) st.normLevel = sb.dataset.v; saveSt(); syncSettings(); refreshNorm(); return; }
   st[k] = k === 'popupSec' ? +sb.dataset.v : sb.dataset.v; saveSt(); syncSettings(); sendCfg();
   if (k === 'sortAlbums' || k === 'sortTracks') resort();
+  if (k === 'pinMode') { st.pin = st.pinMode !== 'off'; saveSt(); syncSettings(); sendCfg(); keepShown(); }
 });
+function keepShown() { if (st.pinMode === 'on' && st.mode === 'tray') window.api.showWindow(); } // "On": the window stays open
+$('#uiScale').addEventListener('input', (e) => { $('#o-uiScale').textContent = e.target.value + ' %'; });
+$('#uiScale').addEventListener('change', (e) => { st.scale = +e.target.value; saveSt(); syncSettings(); sendCfg(); }); // applied when released
+$('#uiScale').addEventListener('dblclick', () => { st.scale = 100; saveSt(); syncSettings(); sendCfg(); });
+(() => { // Settings in collapsible categories (what is open is remembered)
+  const list = $('.setlist'); let open = {};
+  try { open = JSON.parse(localStorage.getItem('cats') || '{}'); } catch {}
+  for (const h of [...list.querySelectorAll(':scope > .sec')]) {
+    const name = h.textContent.trim(), d = document.createElement('details'), sum = document.createElement('summary');
+    d.className = 'cat'; sum.textContent = name; d.appendChild(sum);
+    while (h.nextElementSibling && !h.nextElementSibling.classList.contains('sec')) d.appendChild(h.nextElementSibling);
+    list.replaceChild(d, h); d.open = !!open[name];
+    d.addEventListener('toggle', () => { open[name] = d.open; try { localStorage.setItem('cats', JSON.stringify(open)); } catch {} });
+  }
+})();
 $('#scrollSpeed').addEventListener('input', (e) => { st.scroll = +e.target.value; saveSt(); syncSettings(); });
 function refreshNorm() { // normalisation switched on/off or its strength changed while a track is playing
   const t = queue[qi]; if (!t) return;
@@ -2055,7 +2167,7 @@ function swipeTab(dir) { // dir +1: next tab, -1: previous
   const i = TABS.findIndex((n) => $('#v-' + n).classList.contains('on')), j = i + dir;
   if (j >= 0 && j < TABS.length) tab(TABS[j]);
 }
-const swipeBlocked = (t) => !$('#edit').hidden || !$('#ctx').hidden || (t && t.closest && t.closest('input,select,.knob,textarea'));
+const swipeBlocked = (t) => !$('#edit').hidden || !$('#ctx').hidden || (t && t.closest && t.closest('input,select,.knob,textarea, .vknob'));
 // touch screen: a horizontal drag
 let tx = 0, ty = 0, tOk = false;
 document.addEventListener('touchstart', (e) => { const t = e.touches[0]; tx = t.clientX; ty = t.clientY; tOk = e.touches.length === 1 && !swipeBlocked(e.target); }, { passive: true });
@@ -2098,7 +2210,7 @@ async function fixArtists() { // the Artists list must show the artist of each t
     }));
     if (mine !== lib) return;
     saveArtistOf();
-    if (changed) { const sc = $('#list').scrollTop; buildTree(); renderLib(); $('#list').scrollTop = sc; if (queue.length) markNow(); }
+    if (changed) rebuildKeepOpen();
   } finally { fixing = false; }
 }
 function setLib(l) { if (!l) { renderLib(); return; } lib = l; for (const t of lib.tracks) if (artistOf[t.file] !== undefined) t.artist = artistOf[t.file]; buildTree(); renderLib(); fixArtists(); const fp = $('#folderPath'); if (fp) { fp.textContent = lib.folder || 'No folder chosen yet'; fp.title = lib.folder || ''; } }
@@ -2107,7 +2219,7 @@ $('#folder').onclick = pickFolder;
 $('#rescan').onclick = async () => { artistOf = {}; saveArtistOf(); tab('lib'); $('#list').innerHTML = '<div class="empty"><p>Scanning…</p></div>'; setLib(await window.api.rescan()); };
 window.api.onProgress((n) => { const p = document.querySelector('.empty p'); if (p) p.textContent = n + ' files scanned…'; });
 window.api.getLibrary().then(setLib);
-syncSettings(); sendCfg();
+syncSettings(); sendCfg(); setTimeout(keepShown, 400);
 </script>
 </body>
 </html>

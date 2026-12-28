@@ -16,5 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   onToggle: (cb) => ipcRenderer.on('toggle', () => cb()),
   state: (s) => ipcRenderer.send('state', s),
   showWindow: () => ipcRenderer.send('show-window'),
+  showInFolder: (f) => ipcRenderer.send('show-in-folder', f),
+  openExternal: (url) => ipcRenderer.send('open-external', url),
   quit: () => ipcRenderer.send('quit')
 });

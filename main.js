@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, nativeImage, screen, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, Tray, nativeImage, screen, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const mm = require('music-metadata');
@@ -12,8 +12,9 @@ app.commandLine.appendSwitch('js-flags', '--max-old-space-size=128 --optimize-fo
 app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess,CalculateNativeWinOcclusion');
 
 const EXT = new Set(['.mp3', '.m4a', '.opus']);
-const W = 294, H = 457; // the 360x560 layout scaled by 0.8167 (zoom): one third less area, same proportions
-const MARGIN = 12; // the gap Windows keeps around its own flyouts
+const BASE_W = 294, BASE_H = 457; // size at 100 %: the 360x560 layout scaled by 0.8167 (zoom)
+let W = BASE_W, H = BASE_H;        // current size (Settings > Interface size, 50 - 150 %)
+const MARGIN = 10; // gap to the screen edge and to the taskbar
 let win, tray, quitting = false, busy = false, lastHide = 0;
 let anim = null, base = null, shown = false;
 let cfg = { swapClicks: false, popupSec: 0, mode: 'tray', pos: null, pin: false }; // sent by the page (Settings); mode: 'tray' | 'taskbar'
@@ -21,6 +22,8 @@ const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
 function loadCfg() { try { Object.assign(cfg, JSON.parse(fs.readFileSync(cfgFile(), 'utf8'))); } catch {} } // the mode must be known before the window exists
 function saveCfg() { try { fs.writeFileSync(cfgFile(), JSON.stringify(cfg)); } catch {} }
 const inTaskbar = () => cfg.mode === 'taskbar';
+const scale = () => Math.max(50, Math.min(150, +cfg.scale || 100)) / 100;
+function sizeFromCfg() { W = Math.round(BASE_W * scale()); H = Math.round(BASE_H * scale()); }
 const onTop = () => (inTaskbar() ? !!cfg.pin : true); // the tray pop-up is always on top; a taskbar window only when pinned
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -62,7 +65,7 @@ async function scan(folder) {
 }
 
 /* ---------- fenêtre et icône de notification ---------- */
-const icon = (n) => nativeImage.createFromPath(path.join(__dirname, 'trayicons', n + '.png')).resize({ width: 32, height: 32, quality: 'best' });
+const icon = () => nativeImage.createFromPath(path.join(__dirname, 'logo-256.png')).resize({ width: 32, height: 32, quality: 'best' });
 
 // Like the flyouts of the Windows taskbar (clock, volume...): against the edge of the screen, just above the taskbar
 function anchorFor(d) {
@@ -95,12 +98,12 @@ function showWindow() {
   if (shown) { win.focus(); return; }
   base = place(); shown = true;
   win.setOpacity(0); put(base.dir * 14); win.show(); win.focus(); win.webContents.send('vis', true, true); // true, true = shown, reopened from the tray
-  animate(170, (t) => { const e = ease(t); win.setOpacity(e); put(base.dir * 14 * (1 - e)); });
+  animate(120, (t) => { const e = ease(t); win.setOpacity(e); put(base.dir * 14 * (1 - e)); });
 }
 function closeWindow() {
   if (inTaskbar() || !shown) return; // in taskbar mode the window stays where it is
   shown = false; lastHide = Date.now();
-  animate(130, (t) => { const e = ease(t); win.setOpacity(1 - e); put(base.dir * 10 * e); }, () => { win.hide(); win.setOpacity(1); win.webContents.send('vis', false); });
+  animate(90, (t) => { const e = ease(t); win.setOpacity(1 - e); put(base.dir * 10 * e); }, () => { win.hide(); win.setOpacity(1); win.webContents.send('vis', false); });
 }
 
 function positionTaskbar() { // last position if it is still on a screen, otherwise centred
@@ -124,6 +127,20 @@ function applyMode() {
   }
 }
 
+// new interface size: resize the window and zoom the page, without reloading it
+function applyScale() {
+  sizeFromCfg(); if (!win) return;
+  clearInterval(anim); anim = null; win.setOpacity(1);
+  const [x, y] = win.getPosition();
+  win.setResizable(true); // a non-resizable window can refuse to change size
+  win.webContents.setZoomFactor(W / 360);
+  if (inTaskbar()) {
+    const wa = screen.getDisplayNearestPoint({ x, y }).workArea;
+    win.setBounds({ x: Math.max(wa.x, Math.min(x, wa.x + wa.width - W)), y: Math.max(wa.y, Math.min(y, wa.y + wa.height - H)), width: W, height: H });
+  } else { base = place(); put(0); if (!shown) win.hide(); }
+  win.setResizable(false);
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: W, height: H, useContentSize: true, show: false, frame: false, resizable: false, maximizable: false,
@@ -133,6 +150,7 @@ function createWindow() {
   });
   win.removeMenu();
   win.webContents.once('did-finish-load', () => {
+    win.webContents.setZoomFactor(W / 360);
     if (inTaskbar()) { shown = true; positionTaskbar(); win.show(); win.webContents.send('vis', true); }
     else win.webContents.send('vis', false); // starts hidden in the tray
   });
@@ -152,7 +170,7 @@ function trayWindow() { if (shown) closeWindow(); else if (Date.now() - lastHide
 function trayToggle() { win.webContents.send('toggle'); } // play / pause
 function createTray() {
   try {
-    tray = new Tray(icon('paused'));
+    tray = new Tray(icon());
     tray.setToolTip('MuTray');
     tray.on('click', () => (cfg.swapClicks ? trayWindow() : trayToggle()));
     tray.on('right-click', () => (cfg.swapClicks ? trayToggle() : trayWindow()));
@@ -242,24 +260,27 @@ ipcMain.handle('write-tags-batch', async (_e, files, changes, cover) => {
   return { tracks, errors };
 });
 ipcMain.on('settings', (_e, s) => {
-  const prev = cfg.mode, prevPin = cfg.pin; cfg = Object.assign(cfg, s); saveCfg();
+  const prev = cfg.mode, prevPin = cfg.pin, prevScale = scale(); cfg = Object.assign(cfg, s); saveCfg();
+  if (scale() !== prevScale) { popup.hideNow(); applyScale(); }
   if (cfg.pin !== prevPin && win) win.setAlwaysOnTop(onTop());
   if (!cfg.popupSec) popup.hideNow();
   if (cfg.mode !== prev) applyMode();
 });
 ipcMain.on('win-min', () => { if (win) win.minimize(); });
-ipcMain.on('track-changed', (_e, d) => { if (cfg.popupSec > 0 && !shown) { try { popup.show(d, cfg.popupSec); } catch (e) { console.error('popup', e); } } }); // only while the window is closed
+ipcMain.on('track-changed', (_e, d) => { if (cfg.popupSec > 0 && !shown) { try { popup.show(d, cfg.popupSec, scale()); } catch (e) { console.error('popup', e); } } }); // only while the window is closed
 ipcMain.on('state', (_e, s) => {
   if (!tray) return; // taskbar mode: no tray icon
-  // s.icon = cover + play/pause badge drawn by the page; otherwise the plain round icon
+  // s.icon = the cover drawn by the page (grey while paused); otherwise the logo
   const img = s.icon ? nativeImage.createFromDataURL(s.icon).resize({ width: 32, height: 32, quality: 'best' }) : null;
-  tray.setImage(img || icon(s.playing ? 'playing' : 'paused'));
+  tray.setImage(img || icon());
   tray.setToolTip(s.title ? `${s.title} — ${s.artist}` : 'MuTray');
 });
 ipcMain.on('show-window', showWindow);
+ipcMain.on('show-in-folder', (_e, file) => { if (typeof file === 'string' && fs.existsSync(file)) shell.showItemInFolder(path.normalize(file)); });
+ipcMain.on('open-external', (_e, url) => { if (typeof url === 'string' && url.startsWith('https://')) shell.openExternal(url); }); // cover search, in the default browser
 ipcMain.on('quit', () => { quitting = true; popup.hideNow(); app.quit(); });
 
-app.whenReady().then(() => { loadCfg(); createWindow(); if (!inTaskbar()) createTray(); });
+app.whenReady().then(() => { loadCfg(); sizeFromCfg(); createWindow(); if (!inTaskbar()) createTray(); });
 app.on('window-all-closed', () => {});
 app.on('before-quit', () => { quitting = true; });
 
