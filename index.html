@@ -367,6 +367,22 @@ input[type=range]:disabled{opacity:.45}
 .devrow span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .devrow [hidden]{display:none}
 #lyrRow[hidden]{display:none}
+/* v18 */
+.apic{flex:none;width:30px;height:30px;border-radius:50%;background:var(--surface2) center/cover;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--muted);margin-right:8px}
+.trackorder p{margin:8px 0 4px;font-size:12px;font-weight:700}
+.trackorder p small{font-weight:400;color:var(--muted)}
+#e-tracks{list-style:none;margin:0;padding:0;max-height:150px;overflow-y:auto;border:1px solid var(--surface2);border-radius:8px}
+#e-tracks li{display:flex;align-items:center;gap:7px;padding:4px 8px;font-size:11.5px;touch-action:none}
+#e-tracks li.tr{cursor:grab}
+#e-tracks li.tr:hover{background:var(--surface2)}
+#e-tracks li.drag{background:var(--accent);color:var(--accent-ink);cursor:grabbing}
+#e-tracks li i{font-style:normal;opacity:.55}
+#e-tracks li b{width:18px;text-align:right;font-variant-numeric:tabular-nums}
+#e-tracks li span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#e-tracks li.disc{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase}
+#edit .card{max-height:calc(100% - 12px);overflow-y:auto}
+#mixCat:not([data-mode=auto]) .m-auto,#mixCat[data-mode=off] .m-on{display:none}
+#wordRow[hidden],#picRow[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -413,6 +429,8 @@ input[type=range]:disabled{opacity:.45}
       <div class="opt"><span>Open the player when a track starts<small>Starting music from the library switches to the Player tab</small></span><button class="tog" data-opt="autoPlayer"></button></div>
       <div class="opt"><span>Click the cover to play / pause</span><button class="tog" data-opt="coverToggle"></button></div>
       <div class="opt" id="lyrRow" hidden><span>Search lyrics online<small>Sends artist, title, album and length to lrclib.net</small></span><button class="tog" data-opt="lyricsOnline"></button></div>
+      <div class="opt" id="wordRow" hidden><span>Lyrics word by word<small>Off: whole lines only, at the right moment</small></span><button class="tog" data-opt="lyricsWords"></button></div>
+      <div class="opt" id="picRow" hidden><span>Artist pictures<small>Sends artist names to deezer.com</small></span><button class="tog" data-opt="artistPics"></button></div>
       <div class="opt" id="scaleRow" hidden><span>Interface size<small>Window and new-track pop-up</small></span><div class="ctl"><input type="range" id="uiScale" min="50" max="150" step="5" aria-label="Interface size"><output id="o-uiScale"></output></div></div>
       <div class="opt"><span>Auto-scroll on expand<small>Scrolls the opened artist or album to the top</small></span><button class="tog" data-opt="autoScroll"></button></div>
 
@@ -427,6 +445,19 @@ input[type=range]:disabled{opacity:.45}
       <div class="opt"><span>Keep window on top<small>Click: a right click on the tray icon opens it and it stays on top, a second one closes it. On: always shown</small></span><div class="seg" data-seg="pinMode"><button data-v="off">Off</button><button data-v="click">Click</button><button data-v="on">On</button></div></div>
       <div class="opt" id="swapRow"><span>Swap mouse buttons<small>Left click opens the window, right click plays / pauses</small></span><button class="tog" data-opt="swapClicks"></button></div>
       <div class="opt"><span>Track pop-up<small>Shown when a track starts while the window is closed or minimized</small></span><div class="seg" data-seg="popupSec"><button data-v="0">Off</button><button data-v="2">2 s</button><button data-v="3">3 s</button><button data-v="4">4 s</button></div></div>
+      <div class="sec"><span>Transitions</span></div>
+      <div id="mixCat">
+        <div class="opt "><span>Mode<small>Automix also lines up the two songs</small></span><div class="seg" data-seg="mix"><button data-v="off">Off</button><button data-v="fade">Crossfade</button><button data-v="auto">Automix</button></div></div>
+        <div class="opt m-on"><span>Length</span><div class="ctl"><input type="range" id="mixSec" min="2" max="12" step="1" aria-label="Transition length"><output id="o-mixSec"></output></div></div>
+        <div class="opt m-on"><span>Fade shape</span><div class="seg" data-seg="mixCurve"><button data-v="smooth">Smooth</button><button data-v="linear">Linear</button></div></div>
+        <div class="opt m-on"><span>Skip silences<small>At the end and start of songs</small></span><button class="tog" data-opt="mixTrim"></button></div>
+        <div class="opt m-on"><span>Keep albums gapless<small>No fade between two tracks that follow each other on an album</small></span><button class="tog" data-opt="mixGapless"></button></div>
+        <div class="opt "><span>Short fade when skipping</span><button class="tog" data-opt="mixSkip"></button></div>
+        <div class="opt m-auto"><span>Match the tempo<small>Within 8 %, then back to normal</small></span><button class="tog" data-opt="mixBpm"></button></div>
+        <div class="opt m-auto"><span>Swap the basses<small>Only one bass line at a time</small></span><button class="tog" data-opt="mixBass"></button></div>
+        <div class="opt m-auto"><span>Filter sweep<small>The ending song closes like a DJ filter</small></span><button class="tog" data-opt="mixSweep"></button></div>
+        <p class="about m-on">Paused while Tempo or Pitch are in use, and with Repeat one.</p>
+      </div>
       <div class="sec"><span>About MuTray</span></div>
       <p class="about">MuTray was vibecoded with Claude by feignasse (github.com/feignasse).<br>The idea came on 28/11/2026 out of frustration with overly complex music players, and because a modern tray-based music player simply didn’t exist.</p>
     </div>
@@ -460,6 +491,7 @@ input[type=range]:disabled{opacity:.45}
       <div class="f3 hide-artist"><label class="only-track">Track<input type="text" inputmode="numeric" id="e-track"></label><label>Disc<input type="text" inputmode="numeric" id="e-disc"></label><label>Year<input type="text" inputmode="numeric" id="e-year"></label></div>
       <label>Genre<input type="text" id="e-genre"></label>
     </div>
+    <div class="trackorder" id="e-tracksbox" hidden><p>Track order <small>drag to reorder</small></p><ol id="e-tracks"></ol></div>
     <div class="coverrow"><img id="e-cover" alt=""><div class="cbtns"><button class="chip" id="e-pick">Choose cover…</button><button class="chip" id="e-search" type="button" hidden>Search cover</button><button class="chip" id="e-rm">Remove</button><small id="e-cnote"></small></div></div>
     <p class="msg" id="e-msg"></p>
     <div class="btns"><button class="chip" id="e-cancel">Cancel</button><button class="chip prim" id="e-save">Save</button></div>
@@ -787,7 +819,8 @@ const $ = (s) => document.querySelector(s);
 const audio = $('#audio');
 let uiHidden = false; // set by the main process: true while the window is closed to the tray
 const isHidden = () => document.hidden || uiHidden;
-const ST_DEFAULT = { autoScroll: false, norm: false, normLevel: 'strong', scroll: 50, swapClicks: false, popupSec: 0, mode: 'tray', sortAlbums: 'name', sortTracks: 'track', pin: false, autoPlayer: true, pinMode: '', coverToggle: false, lyricsOpen: false, lyricsOnline: true, scale: 100 };
+const ST_DEFAULT = { autoScroll: false, norm: false, normLevel: 'strong', scroll: 50, swapClicks: false, popupSec: 0, mode: 'tray', sortAlbums: 'name', sortTracks: 'track', pin: false, autoPlayer: true, pinMode: '', coverToggle: false, lyricsOpen: false, lyricsOnline: true, lyricsWords: true, artistPics: false,
+  mix: 'off', mixSec: 6, mixCurve: 'smooth', mixTrim: true, mixGapless: true, mixSkip: false, mixBpm: true, mixBass: true, mixSweep: false, scale: 100 };
 let coverImg = null, coverThemeActive = false, coverPals = null; // declared early: the theme code below may run before the player code
 let st = Object.assign({}, ST_DEFAULT);
 try { Object.assign(st, JSON.parse(localStorage.getItem('settings') || '{}')); } catch {}
@@ -999,11 +1032,29 @@ function renderLib() {
   }
   list.innerHTML = tree.map((a, ai) => `<div class="artist" data-a="${ai}">
       <div class="hd"><button class="row" data-act="artist">
-        <div class="meta"><b>${esc(a.name)}</b><span>${pl(a.albums.length, 'album')}</span></div>
+        ${st.artistPics && window.api.artistImage ? `<span class="apic" data-n="${esc(a.name)}">${esc((a.name[0] || '?').toUpperCase())}</span>` : ''}<div class="meta"><b>${esc(a.name)}</b><span>${pl(a.albums.length, 'album')}</span></div>
         <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6z"/></svg></button>
         <button class="play-hover" data-act="playartist" tabindex="-1" aria-label="Play ${esc(a.name)}">${PLAY}</button></div>
       <div class="sub"></div></div>`).join('');
+  watchPictures();
   markNow();
+}
+// artist pictures: only the rows that come on screen are looked up, two at a time
+const artPics = new Map(), picQueue = []; let picBusy = 0, picSeen = null;
+function paintPic(el) { const u = artPics.get(el.dataset.n); if (u) { el.textContent = ''; el.style.backgroundImage = 'url("' + u + '")'; } }
+function watchPictures() {
+  if (picSeen) picSeen.disconnect(); picQueue.length = 0;
+  if (!st.artistPics || !window.api.artistImage) return;
+  picSeen = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { picSeen.unobserve(e.target); if (artPics.has(e.target.dataset.n)) paintPic(e.target); else picQueue.push(e.target); } pumpPics(); }, { root: $('#list'), rootMargin: '80px' });
+  $('#list').querySelectorAll('.apic').forEach((el) => picSeen.observe(el));
+}
+async function pumpPics() {
+  while (picBusy < 2 && picQueue.length) {
+    const el = picQueue.shift(), name = el.dataset.n;
+    if (/^(unknown artist|various( artists)?)$/i.test(name)) continue;
+    picBusy++;
+    window.api.artistImage(name).then((u) => { if (u !== undefined) artPics.set(name, u); if (el.isConnected) paintPic(el); }).catch(() => {}).finally(() => { picBusy--; pumpPics(); });
+  }
 }
 
 function expandArtist(el, ai) {
@@ -1173,7 +1224,12 @@ const MIME = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.opus': 'audio/ogg' }
 function startQueue(tracks, i) { queue = tracks.slice(); load(i, true); }
 async function load(i, play) {
   qi = i; const t = queue[qi]; if (!t) return;
-  const my = ++loadToken; disengage();
+  const my = ++loadToken;
+  if (!MIX.own) { // a track chosen by hand
+    stopTail(); MIX.pending = null;
+    if (st.mixSkip && G && !audio.paused && play) { fadeIn(G.inGain.gain.value, 0, 0.22); await new Promise((r) => setTimeout(r, 230)); if (my !== loadToken) return; MIX.pending = { len: 0.3, start: 0, rate: 1, curve: 'linear' }; }
+  }
+  disengage(); resetMix(!MIX.pending);
   ensureShuffle(i); if (!nextTip.hidden) showTip();
   beat = null; token++; coverImg = null; $('#v-play').style.removeProperty('--blur-bg');
   $('#title').textContent = t.title;
@@ -1195,6 +1251,8 @@ async function load(i, play) {
   const old = curUrl; curUrl = url; audio.src = url;
   if (old) URL.revokeObjectURL(old);
   applyTempo();
+  const mx = MIX.pending; MIX.pending = null;
+  if (mx) startIncoming(mx);
   if (play) { if (ctx) ctx.resume(); audio.play().catch(() => {}); }
   beatFor(t, u8); // visible: one decode gives the beat map and the loudness; hidden: loudness only, below
   if (st.norm && known === null && isHidden()) analyze(t, u8, 'norm');
@@ -1362,7 +1420,7 @@ document.addEventListener('visibilitychange', () => { if (!isHidden()) onVisible
 window.api.onVis((v, fresh) => { uiHidden = !v; document.body.classList.toggle('still', !v); if (!v && st.pinMode === 'on') setTimeout(keepShown, 60); if (v) { onVisible(); if (fresh && queue.length) tab('play'); } }); // fresh = reopened from the tray
 audio.onloadedmetadata = () => { $('#dur').textContent = fmt(audio.duration); };
 audio.onplay = audio.onpause = () => {
-  document.body.classList.toggle('playing', !audio.paused); engineSync(); applyCrackle(); if (window.lyricsReady) syncLyrics();
+  document.body.classList.toggle('playing', !audio.paused); if (audio.paused && MIX.tail && !MIX.switching && !audio.ended) stopTail(); engineSync(); applyCrackle(); if (window.lyricsReady) syncLyrics();
   const h = audio.paused ? PLAY : PAUSE; $('#pp').innerHTML = h; document.querySelectorAll('.nowbtn').forEach((b) => { b.innerHTML = h; }); report(); startLoop();
 };
 audio.onseeked = () => { engineSync(); if (window.lyricsReady) syncLyrics(); };
@@ -1526,7 +1584,8 @@ try {
 const saveFx = () => { try { localStorage.setItem('fx', JSON.stringify(fx)); } catch {} };
 let fxBypass = false; // "Bypass": hear the original sound without losing the settings (not saved)
 const isOn = (k) => !fxBypass && fx.on[k];
-let trackBpm = 0; // tempo of the playing track (beats per minute), found by the beat analysis; 0 = not known
+let trackBpm = 0;
+const MIX = { prep: null, tail: null, pending: null, own: false, switching: false, glide: 0 }; // transitions between songs // tempo of the playing track (beats per minute), found by the beat analysis; 0 = not known
 
 let ctx = null, G = null;
 const PT = 0.1; // cycle of the fallback pitch shifter (s)
@@ -1634,11 +1693,15 @@ function ensureGraph() {
     G.trim = g(0.9016); // the compressor node adds about 0.9 dB of make-up gain by itself: cancelled here so quiet audio is untouched
     G.master.connect(G.norm); G.norm.connect(G.lim); G.lim.connect(G.trim); G.trim.connect(ctx.destination);
     const src = ctx.createMediaElementSource(audio); // last: the element is rerouted only once everything above exists
-    src.connect(G.elGain); G.elGain.connect(G.bypass); G.elGain.connect(G.shift); G.elGain.connect(G.shiftW); // elGain: the element's own sound (muted while the engine plays)
+    G.inBass = ctx.createBiquadFilter(); G.inBass.type = 'lowshelf'; G.inBass.frequency.value = 220; G.inGain = g(1); // transitions: the incoming song
+    src.connect(G.inBass); G.inBass.connect(G.inGain); G.inGain.connect(G.elGain); G.elGain.connect(G.bypass); G.elGain.connect(G.shift); G.elGain.connect(G.shiftW); // elGain: the element's own sound (muted while the engine plays)
     applyAll();
   } catch (e) { console.error('audio graph', e); }
 }
-function applyNorm(db, tc = 0.03) { if (G) G.norm.gain.setTargetAtTime(10 ** ((st.norm ? db : 0) / 20), ctx.currentTime, tc); }
+function applyNorm(db, tc = 0.03) {
+  if (!G) return; const v = 10 ** ((st.norm ? db : 0) / 20); G.norm.gain.setTargetAtTime(v, ctx.currentTime, tc);
+  if (MIX.tail) MIX.tail.comp.gain.setTargetAtTime(MIX.tail.norm0 / v, ctx.currentTime, tc); // the ending song keeps its own level
+}
 function applyTempo() { audio.defaultPlaybackRate = audio.playbackRate = (isOn('tp') ? fx.tempo : 100) / 100; audio.preservesPitch = ENG.state !== 'live'; } // with the engine the element only keeps the time (muted), plain resampling is enough
 function applyPitch() {
   if (!G) return;
@@ -2139,7 +2202,8 @@ function refreshAutoMq() { for (const el of [$('#title'), $('#sub'), $('#list .t
 let edit = null;
 const E_TXT = ['title', 'artist', 'albumArtist', 'album', 'genre'], E_NUM = ['track', 'disc', 'year'], E_ALL = [...E_TXT, ...E_NUM];
 async function openEditor(files, mode, label) {
-  edit = { files, mode, cover: null, orig: {} };
+  edit = { files, mode, cover: null, orig: {}, order: null };
+  $('#e-tracksbox').hidden = true; $('#e-tracks').textContent = '';
   document.querySelector('#edit .card').classList.toggle('album', mode === 'album');
   document.querySelector('#edit .card').classList.toggle('artist', mode === 'artist');
   $('#e-h').textContent = mode === 'album' ? 'Edit album' : mode === 'artist' ? 'Edit artist' : 'Edit tags';
@@ -2154,10 +2218,44 @@ async function openEditor(files, mode, label) {
     edit.orig[k] = same ? vals[0] : null;                  // null = several different values
     $('#e-' + k).value = same ? vals[0] : ''; $('#e-' + k).placeholder = same || !vals.length ? '' : 'Several values';
   }
+  if (mode === 'album' && ok.length === files.length && files.length > 1) {
+    edit.order = ok.map((t, i) => ({ file: files[i], title: t.title || files[i].split(/[\\/]/).pop(), disc: +t.disc || 1, track: +t.track || 0 }))
+      .sort((a, b) => a.disc - b.disc || (a.track || 1e6) - (b.track || 1e6) || a.title.localeCompare(b.title));
+    edit.moved = false; drawOrder(); $('#e-tracksbox').hidden = false;
+  }
   window.api.cover(files[0]).then((u) => { if (edit && edit.files[0] === files[0] && u && !edit.cover) $('#e-cover').src = u; });
   $('#e-cnote').textContent = files.length > 1 ? 'The new cover is applied to all ' + files.length + ' tracks.' : '';
   (mode === 'album' ? $('#e-album') : mode === 'artist' ? $('#e-artist') : $('#e-title')).focus();
 }
+function drawOrder() { // numbers restart on every disc
+  const discs = new Set(edit.order.map((t) => t.disc)).size; let last = null, n = 0;
+  $('#e-tracks').innerHTML = edit.order.map((t, i) => {
+    const head = discs > 1 && t.disc !== last ? `<li class="disc">Disc ${t.disc}</li>` : '';
+    n = t.disc !== last ? 1 : n + 1; last = t.disc; t.n = n;
+    return head + `<li class="tr" data-i="${i}" tabindex="0" title="Drag, or Alt + arrows"><i>⠿</i><b>${n}</b><span>${esc(t.title)}</span></li>`;
+  }).join('');
+}
+function moveTrack(from, to) { // only within its disc
+  const o = edit.order; if (to < 0 || to >= o.length || to === from || o[to].disc !== o[from].disc) return from;
+  o.splice(to, 0, o.splice(from, 1)[0]); edit.moved = true; drawOrder(); return to;
+}
+$('#e-tracks').addEventListener('pointerdown', (e) => {
+  const li = e.target.closest('li.tr'); if (!li || !edit || e.button > 0) return;
+  e.preventDefault(); const list = $('#e-tracks'); let at = +li.dataset.i;
+  const mark = () => { const x = list.querySelector('li[data-i="' + at + '"]'); if (x) x.classList.add('drag'); return x; };
+  mark();
+  const mv = (m) => {
+    const box = list.getBoundingClientRect(); if (m.clientY < box.top + 14) list.scrollTop -= 8; else if (m.clientY > box.bottom - 14) list.scrollTop += 8;
+    const over = [...list.querySelectorAll('li.tr')].find((x) => { const r = x.getBoundingClientRect(); return m.clientY >= r.top && m.clientY < r.bottom; });
+    if (over) { at = moveTrack(at, +over.dataset.i); mark(); }
+  };
+  const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); list.querySelectorAll('.drag').forEach((x) => x.classList.remove('drag')); };
+  window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+});
+$('#e-tracks').addEventListener('keydown', (e) => {
+  const li = e.target.closest('li.tr'); if (!li || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  e.preventDefault(); const to = moveTrack(+li.dataset.i, +li.dataset.i + (e.key === 'ArrowUp' ? -1 : 1)); $('#e-tracks').querySelector('li[data-i="' + to + '"]').focus();
+});
 $('#e-cancel').onclick = () => { $('#edit').hidden = true; };
 $('#e-pick').onclick = async () => {
   const r = await window.api.pickImage().catch(() => null);
@@ -2182,9 +2280,16 @@ $('#e-save').onclick = async () => {
     if (edit.mode === 'track') changes[k] = v;                         // one track: every field is written
     else if ($('#e-' + k).closest('label').offsetParent !== null && v !== (edit.orig[k] === null ? '' : edit.orig[k])) changes[k] = v; // album / artist: only the visible fields that were changed
   }
-  if (edit.mode !== 'track' && !Object.keys(changes).length && !edit.cover) { $('#edit').hidden = true; return; }
+  const renumber = edit.order && edit.moved ? edit.order.filter((t) => t.track !== t.n) : []; // files whose track number changes
+  if (edit.mode !== 'track' && !Object.keys(changes).length && !edit.cover && !renumber.length) { $('#edit').hidden = true; return; }
   $('#e-save').disabled = true; $('#e-msg').textContent = 'Saving…';
-  const r = await window.api.writeTagsBatch(edit.files, changes, edit.cover).catch((e) => ({ error: String((e && e.message) || e) }));
+  const fail = (e) => ({ error: String((e && e.message) || e) });
+  let r = !Object.keys(changes).length && !edit.cover ? { tracks: [], errors: [] } : await window.api.writeTagsBatch(edit.files, changes, edit.cover).catch(fail);
+  if (r && !r.error && renumber.length) { // each file gets its own number
+    const byFile = new Map(r.tracks.map((t) => [t.file, t])), errors = r.errors.slice();
+    for (const t of renumber) { const x = await window.api.writeTagsBatch([t.file], { track: String(t.n) }, null).catch(fail); if (x.error) errors.push(x.error); else { x.tracks.forEach((y) => byFile.set(y.file, y)); errors.push(...x.errors); } }
+    r = { tracks: [...byFile.values()], errors };
+  }
   $('#e-save').disabled = false;
   if (!r || r.error) { $('#e-msg').textContent = 'Could not save: ' + ((r && r.error) || 'unknown error'); return; }
   if (r.tracks.length) applyEdited(r.tracks, !!edit.cover);
@@ -2276,7 +2381,8 @@ $('#tbMin').onclick = () => window.api.minimize();
 $('#tbPin').onclick = () => { st.pin = !st.pin; st.pinMode = st.pin ? 'click' : 'off'; saveSt(); syncSettings(); sendCfg(); };
 $('#tbClose').onclick = () => window.api.quit();
 function syncSettings() {
-  $('#lyrRow').hidden = !window.api.lyrics;
+  $('#lyrRow').hidden = $('#wordRow').hidden = !window.api.lyrics; $('#picRow').hidden = !window.api.artistImage;
+  $('#mixCat').dataset.mode = st.mix; $('#mixSec').value = st.mixSec; $('#o-mixSec').textContent = st.mixSec + ' s';
   $('#uiScale').value = st.scale; $('#o-uiScale').textContent = st.scale + ' %'; $('#scaleRow').hidden = !window.api.showInFolder; // needs the matching main process
   $('#stage').style.cursor = st.coverToggle ? 'pointer' : '';
   document.querySelectorAll('#v-set .tog').forEach((b) => {
@@ -2292,7 +2398,7 @@ function syncSettings() {
 }
 $('#v-set').addEventListener('click', (e) => {
   const b = e.target.closest('.tog');
-  if (b) { st[b.dataset.opt] = !st[b.dataset.opt]; saveSt(); syncSettings(); sendCfg(); if (b.dataset.opt === 'norm') refreshNorm(); if (b.dataset.opt === 'lyricsOnline' && window.lyricsReady) loadLyrics(); return; }
+  if (b) { st[b.dataset.opt] = !st[b.dataset.opt]; saveSt(); syncSettings(); sendCfg(); if (b.dataset.opt === 'norm') refreshNorm(); if (b.dataset.opt === 'lyricsOnline' && window.lyricsReady) loadLyrics(); if (b.dataset.opt === 'lyricsWords' && window.lyricsReady) sendLyrics(); if (b.dataset.opt === 'artistPics') rebuildKeepOpen(); return; }
   const sb = e.target.closest('.seg button'); if (!sb) return;
   const k = sb.closest('.seg').dataset.seg;
   if (k === 'theme') { applyTheme(sb.dataset.v); return; }
@@ -2404,6 +2510,119 @@ $('#rescan').onclick = async () => { artistOf = {}; saveArtistOf(); tab('lib'); 
 window.api.onProgress((n) => { const p = document.querySelector('.empty p'); if (p) p.textContent = n + ' files scanned…'; });
 window.api.getLibrary().then(setLib);
 syncSettings(); sendCfg(); setTimeout(keepShown, 400);
+/* ---------- transitions between two songs (crossfade / automix) ----------
+   The ending song is handed to a second player (a decoded copy of its last seconds) which fades out,
+   while the next one starts in the normal player and fades in. */
+const mixAllowed = () => st.mix !== 'off' && !!G && repeat !== 2 && !(isOn('tp') && (fx.tempo !== 100 || fx.pitch !== 0));
+function mixNext() { // the track that will follow by itself, or -1
+  if (queue.length < 2) return -1;
+  if (shuffle) { ensureShuffle(qi); return shufPos + 1 >= shuffleOrder.length && repeat !== 1 ? -1 : shuffleNextIdx(); }
+  return qi + 1 < queue.length ? qi + 1 : repeat === 1 ? 0 : -1;
+}
+const follows = (a, b) => a.album === b.album && a.artist === b.artist && (b.disc || 1) === (a.disc || 1) && a.track && b.track === a.track + 1;
+function soundEdges(buf) { // first and last moment that is not silence (seconds)
+  const ch = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)), loud = (i) => ch.some((d) => Math.abs(d[i]) > 0.004);
+  let a = 0, b = buf.length - 1; while (a < b && !loud(a)) a++; while (b > a && !loud(b)) b--;
+  return [a / buf.sampleRate, (b + 1) / buf.sampleRate];
+}
+function beatOffset(env, bpm, from) { // time of the first beat at or after "from" (seconds): the grid that collects the most onsets
+  if (!env || !bpm) return null;
+  const per = 60 / bpm / FR; let best = -1, at = 0;
+  for (let p = 0; p < per; p += 0.5) { let sum = 0; for (let k = p; k < env.length - 1; k += per) sum += env[Math.round(k)]; if (sum > best) { best = sum; at = p; } }
+  let t = at * FR; while (t < from - 0.02) t += 60 / bpm; return t;
+}
+async function decodeAt(file, rate) {
+  const u8 = await window.api.audioData(file); if (!u8) return null;
+  return new OfflineAudioContext(2, 1, rate).decodeAudioData(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength));
+}
+async function mixPrepare(t, n) {
+  const p = { file: t.file, next: n.file, key: st.mix + st.mixSec + st.mixTrim + st.mixBpm, ready: false }; MIX.prep = p;
+  try {
+    const full = await decodeAt(t.file, ctx.sampleRate); if (!full || MIX.prep !== p) return;
+    const [, lastSound] = soundEdges(full);
+    p.end = st.mixTrim ? Math.min(lastSound, full.duration) : full.duration;
+    p.len = Math.min(st.mixSec, full.duration / 3);
+    p.from = Math.max(0, p.end - p.len - 6);
+    const a = Math.floor(p.from * full.sampleRate), b = Math.min(full.length, Math.ceil(p.end * full.sampleRate));
+    p.tail = ctx.createBuffer(full.numberOfChannels, Math.max(1, b - a), full.sampleRate); // only the last seconds are kept
+    for (let c = 0; c < full.numberOfChannels; c++) p.tail.copyToChannel(full.getChannelData(c).subarray(a, b), c);
+    p.startT = p.end - p.len; p.start = 0; p.rate = 1;
+    if (st.mixTrim || st.mix === 'auto') {
+      const next = await decodeAt(n.file, 11025); if (!next || MIX.prep !== p) return;
+      if (st.mixTrim) p.start = Math.min(soundEdges(next)[0], next.duration / 4);
+      if (st.mix === 'auto') {
+        const inEnv = onsets(next), inBpm = estimateBpm(inEnv);
+        const low = await decodeAt(t.file, 11025); if (!low || MIX.prep !== p) return;
+        const outEnv = onsets(low), outBpm = estimateBpm(outEnv);
+        const inBeat = beatOffset(inEnv, inBpm, p.start), outBeat = beatOffset(outEnv, outBpm, 0);
+        if (inBeat !== null) p.start = inBeat;                                                        // the new song comes in on a beat,
+        if (outBeat !== null) p.startT = outBeat + Math.floor((p.end - p.len - outBeat) * outBpm / 60) * 60 / outBpm; // the old one leaves on one
+        if (st.mixBpm && inBpm && outBpm) { let r = outBpm / inBpm; while (r > 1.5) r /= 2; while (r < 0.67) r *= 2; if (Math.abs(r - 1) <= 0.08) p.rate = r; }
+        p.info = { outBpm, inBpm };
+      }
+    }
+    p.ready = true;
+  } catch (e) { console.error('transition', e); }
+}
+function mixTick() {
+  if (MIX.switching || !mixAllowed() || audio.paused || !(audio.duration > 0)) return;
+  const t = queue[qi], ni = t ? mixNext() : -1; if (ni < 0) return;
+  const n = queue[ni]; if (st.mixGapless && follows(t, n)) return;
+  const left = audio.duration - audio.currentTime;
+  if (left > st.mixSec + 30 || audio.duration < 20) return;
+  const p = MIX.prep;
+  if (!p || p.file !== t.file || p.next !== n.file || p.key !== st.mix + st.mixSec + st.mixTrim + st.mixBpm) { mixPrepare(t, n); return; }
+  if (p.ready && audio.currentTime >= p.startT && audio.currentTime < p.end - 0.6) mixStart(ni, p);
+}
+function curveOf(from, to, shape) { // 'smooth' keeps the overall loudness even (equal power)
+  const c = new Float32Array(64); for (let i = 0; i < 64; i++) { const x = i / 63, k = shape === 'linear' ? x : to > from ? Math.sin(x * Math.PI / 2) : 1 - Math.cos(x * Math.PI / 2); c[i] = from + (to - from) * k; } return c;
+}
+function fadeIn(from, to, len, shape = 'linear') { const g = G.inGain.gain, now = ctx.currentTime; g.cancelScheduledValues(0); g.setValueAtTime(from, now); g.setValueCurveAtTime(curveOf(from, to, shape), now + 0.005, len); }
+function mixStart(ni, p) {
+  MIX.prep = null; MIX.switching = true;
+  const now = ctx.currentTime, at = audio.currentTime, len = Math.max(0.6, p.end - at), auto = st.mix === 'auto';
+  const src = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), gain = ctx.createGain(), comp = ctx.createGain();
+  src.buffer = p.tail; hp.type = 'highpass'; lp.type = 'lowpass'; hp.frequency.value = 10; lp.frequency.value = 20000; hp.Q.value = lp.Q.value = -3.0103;
+  src.connect(hp); hp.connect(lp); lp.connect(gain); gain.connect(comp); comp.connect(G.pitchOut); // through the same effects as the music
+  const vol = audio.volume; gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(vol, now + 0.02);
+  gain.gain.setValueCurveAtTime(curveOf(vol, 0, st.mixCurve), now + 0.03, len - 0.04);
+  if (auto && st.mixBass) { hp.frequency.setValueAtTime(10, now + len * 0.35); hp.frequency.exponentialRampToValueAtTime(320, now + len * 0.65); }
+  if (auto && st.mixSweep) { lp.frequency.setValueAtTime(20000, now + 0.03); lp.frequency.exponentialRampToValueAtTime(450, now + len); }
+  stopTail(); MIX.tail = { src, gain, comp, norm0: G.norm.gain.value };
+  src.onended = () => { comp.disconnect(); if (MIX.tail && MIX.tail.src === src) MIX.tail = null; };
+  src.start(now, Math.max(0, at - p.from)); src.stop(now + len + 0.05);
+  G.inGain.gain.cancelScheduledValues(0); G.inGain.gain.setTargetAtTime(0, now, 0.006);
+  MIX.pending = { len, start: p.start, rate: p.rate, curve: st.mixCurve, bass: auto && st.mixBass };
+  MIX.own = true; load(ni, true); MIX.own = false;
+}
+function startIncoming(m) { // the new song, already set in the element
+  if (m.start > 0.05) audio.currentTime = m.start;
+  if (m.rate !== 1) { audio.playbackRate = audio.defaultPlaybackRate = m.rate; audio.preservesPitch = true; }
+  G.inGain.gain.cancelScheduledValues(0); G.inGain.gain.setValueAtTime(0, ctx.currentTime);
+  if (m.bass) G.inBass.gain.setValueAtTime(-26, ctx.currentTime);
+  const my = loadToken;
+  audio.addEventListener('playing', () => {
+    if (my !== loadToken) return;
+    MIX.switching = false; const now = ctx.currentTime;
+    fadeIn(0, 1, m.len, m.curve);
+    if (m.bass) { G.inBass.gain.cancelScheduledValues(0); G.inBass.gain.setValueAtTime(-26, now); G.inBass.gain.setValueAtTime(-26, now + m.len * 0.35); G.inBass.gain.linearRampToValueAtTime(0, now + m.len * 0.65); }
+    if (m.rate !== 1) MIX.glide = setTimeout(() => { // back to the song's own tempo, gently
+      let k = 0; MIX.glide = setInterval(() => { k++; if (my !== loadToken || k >= 40) { clearInterval(MIX.glide); if (my === loadToken) applyTempo(); return; } audio.playbackRate = m.rate + (1 - m.rate) * k / 40; }, 200);
+    }, m.len * 1000);
+  }, { once: true });
+}
+function stopTail() {
+  const x = MIX.tail; if (!x) return; MIX.tail = null;
+  x.gain.gain.cancelScheduledValues(0); x.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.02); try { x.src.stop(ctx.currentTime + 0.1); } catch {}
+}
+function resetMix(full) { // before a new track: no tempo glide left over, and (unless a fade follows) full level
+  clearTimeout(MIX.glide); clearInterval(MIX.glide);
+  if (!MIX.own) MIX.switching = false;
+  if (!G || !full) return;
+  for (const q of [G.inGain.gain, G.inBass.gain]) q.cancelScheduledValues(0);
+  G.inGain.gain.setValueAtTime(1, ctx.currentTime); G.inBass.gain.setValueAtTime(0, ctx.currentTime);
+}
+
 /* ---------- lyrics: looked up a moment after the music starts, shown by the main process in its own window ---------- */
 let lyr = null, lyrToken = 0, lyrTimer = 0;
 function queueLyrics() {
@@ -2429,7 +2648,7 @@ function sendLyrics() {
   if (!window.api.lyricsView) return;
   const cs = getComputedStyle(document.documentElement), colors = {};
   for (const k of ['--bg', '--surface2', '--text', '--muted', '--accent-text']) colors[k] = coverPals ? coverPals.vivid[k] : cs.getPropertyValue(k).trim(); // the colours of the Player
-  window.api.lyricsView({ open: st.lyricsOpen, data: hasLyrics() ? { lines: lyr.lines, synced: lyr.status === 'synced', colors, bg: $('#v-play').style.getPropertyValue('--blur-bg') } : null });
+  window.api.lyricsView({ open: st.lyricsOpen, data: hasLyrics() ? { lines: lyr.lines, synced: lyr.status === 'synced', words: st.lyricsWords, colors, bg: $('#v-play').style.getPropertyValue('--blur-bg') } : null });
   syncLyrics();
 }
 function syncLyrics() { if (window.api.lyricsSync && st.lyricsOpen && hasLyrics()) window.api.lyricsSync({ pos: audio.currentTime, playing: !audio.paused, rate: audio.playbackRate }); }
@@ -2439,6 +2658,9 @@ $('#lyrBtn').addEventListener('click', () => {
   st.lyricsOpen = !st.lyricsOpen; saveSt(); drawLyricsBtn(); sendLyrics(); });
 window.addEventListener('online', () => { if (lyr && lyr.status === 'offline') loadLyrics(); });
 window.lyricsReady = true;
+$('#mixSec').addEventListener('input', (e) => { st.mixSec = +e.target.value; $('#o-mixSec').textContent = st.mixSec + ' s'; saveSt(); MIX.prep = null; });
+$('#mixSec').addEventListener('dblclick', () => { st.mixSec = 6; saveSt(); syncSettings(); MIX.prep = null; });
+setInterval(mixTick, 50);
 drawLyricsBtn('No lyrics');
 </script>
 </body>

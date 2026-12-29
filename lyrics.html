@@ -38,11 +38,12 @@ function build(d) {
   const st = document.documentElement.style;
   for (const [k, v] of Object.entries(d.colors || {})) if (v) st.setProperty(k, v);
   st.setProperty('--blur-bg', d.bg || 'none');
-  const next = JSON.stringify([d.synced, d.lines]); if (next === sig) return; // only the colours changed
-  sig = next; synced = d.synced; lines = d.lines; cur = -2; last = 0; roll.textContent = ''; box.className = synced ? '' : 'plain';
+  const next = JSON.stringify([d.synced, d.words, d.lines]); if (next === sig) return; // only the colours changed
+  sig = next; synced = d.synced; const byWord = d.words !== false; lines = d.lines; cur = -2; last = 0; roll.textContent = ''; box.className = synced ? '' : 'plain';
   if (!synced) add('note', 'Not synced');
   els = lines.map((l, i) => {
     if (!synced) return add('ln', l.text || '\u00a0');
+    if (!byWord) { const p = add('ln', l.text || '♪'); p._w = []; return p; } // whole lines only
     const p = add('ln');
     p._w = words(l, i).map((x, k) => { if (k) p.appendChild(document.createTextNode(' ')); const s = document.createElement('span'); s.className = 'w'; s.textContent = x.w.trim(); p.appendChild(s); return { t: x.t, end: x.end, s }; });
     return p;

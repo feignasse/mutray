@@ -5,6 +5,7 @@ const mm = require('music-metadata');
 const { readTags, applyTags } = require('./tags');
 const popup = require('./popup');
 const lyrics = require('./lyrics');
+require('./artists'); // artist pictures (optional)
 
 // Low-memory settings: no GPU process, small JS heap, no spellcheck
 app.disableHardwareAcceleration();
