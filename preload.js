@@ -18,5 +18,8 @@ contextBridge.exposeInMainWorld('api', {
   showWindow: () => ipcRenderer.send('show-window'),
   showInFolder: (f) => ipcRenderer.send('show-in-folder', f),
   openExternal: (url) => ipcRenderer.send('open-external', url),
+  lyrics: (q, online) => ipcRenderer.invoke('lyrics-get', q, online),
+  lyricsView: (v) => ipcRenderer.send('lyrics-view', v),
+  lyricsSync: (s) => ipcRenderer.send('lyrics-sync', s),
   quit: () => ipcRenderer.send('quit')
 });

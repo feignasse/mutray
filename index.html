@@ -357,6 +357,16 @@ input[type=range]:disabled{opacity:.45}
 .blk.folded>:not(.sec){display:none!important}
 .seg.fxtype{display:flex;margin:2px 0 6px}
 .seg.fxtype button{flex:1}
+/* v16 */
+.ctrl .lyrbtn{position:absolute;left:0;top:50%;transform:translateY(-50%);width:32px;height:32px;padding:0;display:grid;place-items:center}
+.ctrl .lyrbtn[hidden]{display:none}
+.ctrl .lyrbtn svg{width:20px;height:20px}
+.ctrl .lyrbtn:disabled{opacity:.28;cursor:default}
+.ctrl .lyrbtn[aria-pressed=true]{color:var(--accent-text)}
+.devrow{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:11px;color:var(--muted)}
+.devrow span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.devrow [hidden]{display:none}
+#lyrRow[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -376,6 +386,7 @@ input[type=range]:disabled{opacity:.45}
       <div class="seek"><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position"><div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div></div>
       <div class="tip" id="nextTip" hidden></div>
       <div class="ctrl">
+<button class="icon-btn lyrbtn" id="lyrBtn" type="button" disabled hidden aria-pressed="false" aria-label="Lyrics" title="Lyrics"><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm3 5v2h10V9zm0 4v2h7v-2z"/></svg></button>
         <button class="icon-btn" id="shuffle" aria-label="Shuffle"><svg viewBox="0 0 24 24"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></button>
         <button class="icon-btn" id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
         <button class="icon-btn big" id="pp" aria-label="Play / pause"></button>
@@ -401,6 +412,7 @@ input[type=range]:disabled{opacity:.45}
       <div class="opt"><span>List scroll speed</span><div class="ctl"><input type="range" id="scrollSpeed" min="20" max="100" step="5" aria-label="List scroll speed"><output id="o-scroll"></output></div></div>
       <div class="opt"><span>Open the player when a track starts<small>Starting music from the library switches to the Player tab</small></span><button class="tog" data-opt="autoPlayer"></button></div>
       <div class="opt"><span>Click the cover to play / pause</span><button class="tog" data-opt="coverToggle"></button></div>
+      <div class="opt" id="lyrRow" hidden><span>Search lyrics online<small>Sends artist, title, album and length to lrclib.net</small></span><button class="tog" data-opt="lyricsOnline"></button></div>
       <div class="opt" id="scaleRow" hidden><span>Interface size<small>Window and new-track pop-up</small></span><div class="ctl"><input type="range" id="uiScale" min="50" max="150" step="5" aria-label="Interface size"><output id="o-uiScale"></output></div></div>
       <div class="opt"><span>Auto-scroll on expand<small>Scrolls the opened artist or album to the top</small></span><button class="tog" data-opt="autoScroll"></button></div>
 
@@ -775,8 +787,8 @@ const $ = (s) => document.querySelector(s);
 const audio = $('#audio');
 let uiHidden = false; // set by the main process: true while the window is closed to the tray
 const isHidden = () => document.hidden || uiHidden;
-const ST_DEFAULT = { autoScroll: false, norm: false, normLevel: 'strong', scroll: 50, swapClicks: false, popupSec: 0, mode: 'tray', sortAlbums: 'name', sortTracks: 'track', pin: false, autoPlayer: true, pinMode: '', coverToggle: false, scale: 100 };
-let coverImg = null, coverThemeActive = false; // declared early: the theme code below may run before the player code
+const ST_DEFAULT = { autoScroll: false, norm: false, normLevel: 'strong', scroll: 50, swapClicks: false, popupSec: 0, mode: 'tray', sortAlbums: 'name', sortTracks: 'track', pin: false, autoPlayer: true, pinMode: '', coverToggle: false, lyricsOpen: false, lyricsOnline: true, scale: 100 };
+let coverImg = null, coverThemeActive = false, coverPals = null; // declared early: the theme code below may run before the player code
 let st = Object.assign({}, ST_DEFAULT);
 try { Object.assign(st, JSON.parse(localStorage.getItem('settings') || '{}')); } catch {}
 if (st.popupSec === 1) st.popupSec = 2; // the 1 s choice no longer exists
@@ -885,29 +897,46 @@ function coverPalette(im) { // median cut: up to 6 representative colours, most 
   }
   return boxes.map((b) => { const s = [0, 0, 0]; for (const p of b) for (let k = 0; k < 3; k++) s[k] += p[k]; return { rgb: s.map((v) => Math.round(v / b.length)), n: b.length / px.length }; }).sort((a, b) => b.n - a.n);
 }
+const WHITE = [246, 244, 250], BLACK = [18, 16, 24];
+function readable(col, toward, backs, min) { // move a colour toward "toward" until it has the wanted contrast on every background
+  let c = col; for (let k = 0; k <= 10; k++) { c = mixRgb(col, toward, k / 10); if (backs.every((bg) => contrastRatio(c, bg) >= min)) break; } return c;
+}
+function coverPal(h, sat, light, pal, dominant, vivid) {
+  let bg = hsl2rgb(h, sat, light);
+  const text = vivid ? (contrastRatio(bg, WHITE) >= 3 && light < 0.62 ? WHITE : BLACK) : light < 0.5 ? WHITE : BLACK, away = text === WHITE ? BLACK : WHITE;
+  for (let k = 0; k < 20 && contrastRatio(bg, text) < 6; k++) bg = mixRgb(bg, away, 0.06); // keeps the hue, only as dark / light as needed
+  const surface = mixRgb(bg, away, vivid ? 0.16 : text === WHITE ? 0.35 : 0.55);        // the boxes move away from the text
+  const surface2 = mixRgb(bg, text, 0.13);                                             // controls (tracks, chips) stay visible
+  const backs = [bg, surface];
+  const muted = readable(mixRgb(text, bg, 0.34), text, backs, 4.5);
+  let acc = null, best = 0; // accent: the most colourful of the other colours
+  for (const p of pal.slice(1)) { const [, ps, pl] = rgb2hsl(p.rgb[0], p.rgb[1], p.rgb[2]); const sc = ps * (1 - Math.abs(2 * pl - 1)) * (0.3 + p.n); if (ps > 0.3 && sc > best) { best = sc; acc = p.rgb; } }
+  if (!acc) acc = dominant.s > 0.2 ? hsl2rgb(dominant.h, Math.min(1, dominant.s + 0.2), text === WHITE ? 0.68 : 0.32) : text; // one-colour cover: a tint of it; black and white: the text colour
+  acc = readable(acc, text, backs, 3);
+  const accText = readable(acc, text, backs, 4.5);
+  const ink = contrastRatio(acc, BLACK) >= contrastRatio(acc, WHITE) ? BLACK : WHITE;
+  return { '--bg': rgbCss(bg), '--surface': rgbCss(surface), '--surface2': rgbCss(surface2), '--text': rgbCss(text), '--muted': rgbCss(muted), '--accent': rgbCss(acc), '--accent-ink': rgbCss(ink), '--accent-text': rgbCss(accText) };
+}
 function coverTheme(im) {
   const pal = coverPalette(im); if (!pal || !pal.length) return null;
-  const [h, s0, l0] = rgb2hsl(pal[0].rgb[0], pal[0].rgb[1], pal[0].rgb[2]);
-  const bg = hsl2rgb(h, Math.min(s0, 0.6), l0);                      // dominant colour (a neon cover must not give a neon app; greys stay grey)
-  const W = [246, 244, 250], K = [18, 16, 24];
-  const text = contrastRatio(bg, W) >= contrastRatio(bg, K) ? W : K; // whichever reads best
-  const surface = mixRgb(bg, text, 0.08), surface2 = mixRgb(bg, text, 0.16);
-  let muted = mixRgb(text, bg, 0.4); for (let t = 0.3; t >= 0 && contrastRatio(muted, bg) < 3.2; t -= 0.1) muted = mixRgb(text, bg, t); // secondary text stays readable on mid-tone backgrounds
-  let acc = null, best = 0;                                          // accent: the most colourful of the other colours; black and white covers use the text colour
-  for (const p of pal.slice(1)) { const [, ps, pl] = rgb2hsl(p.rgb[0], p.rgb[1], p.rgb[2]); const sc = ps * (1 - Math.abs(2 * pl - 1)) * (0.3 + p.n); if (ps > 0.3 && sc > best) { best = sc; acc = p.rgb; } }
-  if (!acc) acc = s0 > 0.25 ? hsl2rgb(h, Math.min(1, s0 + 0.15), l0 > 0.5 ? Math.max(0.12, l0 - 0.3) : Math.min(0.9, l0 + 0.3)) : text; // plain coloured cover: a lighter/darker tint of it; black and white: the text colour
-  for (let k = 0; k < 8 && contrastRatio(acc, bg) < 3; k++) acc = mixRgb(acc, text, 0.15);
-  if (contrastRatio(acc, bg) < 3) acc = text; // mid-tone background where no tint is visible enough: use the text colour
-  let accText = acc; for (let k = 0; k < 8 && contrastRatio(accText, bg) < 4.5; k++) accText = mixRgb(accText, text, 0.15);
-  const ink = contrastRatio(acc, K) >= contrastRatio(acc, W) ? K : W;
-  return { '--bg': rgbCss(bg), '--surface': rgbCss(surface), '--surface2': rgbCss(surface2), '--text': rgbCss(text), '--muted': rgbCss(muted), '--accent': rgbCss(acc), '--accent-ink': rgbCss(ink), '--accent-text': rgbCss(accText) };
+  const [h, s0, l0] = rgb2hsl(pal[0].rgb[0], pal[0].rgb[1], pal[0].rgb[2]), dom = { h, s: s0 };
+  return {
+    vivid: coverPal(h, Math.min(s0, 0.6), l0, pal, dom, true),                                   // Player
+    calm: coverPal(h, Math.min(s0, l0 > 0.7 ? 0.5 : 0.4), l0 > 0.7 ? 0.93 : 0.085, pal, dom, false) // Artists, Sound, MuTray: lots of small text
+  };
+}
+function paintCover() {
+  if (!coverPals) return;
+  const root = document.documentElement.style, playing = document.querySelector('#v-play.on'), th = playing ? coverPals.vivid : coverPals.calm;
+  for (const k of ctVars()) root.setProperty(k, th[k]);
 }
 function refreshCoverTheme() {
   const root = document.documentElement.style;
-  const th = document.documentElement.dataset.theme === 'cover' && coverImg ? coverTheme(coverImg) : null;
-  coverThemeActive = !!th;
-  if (th) for (const k of ctVars()) root.setProperty(k, th[k]);
-  else if (document.documentElement.dataset.theme !== 'cover' || !coverImg) { ctVars().forEach((k) => root.removeProperty(k)); }
+  coverPals = document.documentElement.dataset.theme === 'cover' && coverImg ? coverTheme(coverImg) : null;
+  coverThemeActive = !!coverPals;
+  if (coverPals) paintCover();
+  else if (document.documentElement.dataset.theme !== 'cover' || !coverImg) ctVars().forEach((k) => root.removeProperty(k));
+  if (window.lyricsReady) setTimeout(sendLyrics, 500); // after the colour transition
 }
 
 /* ---------- helpers ---------- */
@@ -1169,7 +1198,7 @@ async function load(i, play) {
   if (play) { if (ctx) ctx.resume(); audio.play().catch(() => {}); }
   beatFor(t, u8); // visible: one decode gives the beat map and the loudness; hidden: loudness only, below
   if (st.norm && known === null && isHidden()) analyze(t, u8, 'norm');
-  setTimeout(preNorm, 2500); notifyTrack(t); setTimeout(updateEngine, 600);
+  setTimeout(preNorm, 2500); notifyTrack(t); if (window.lyricsReady) queueLyrics(); setTimeout(updateEngine, 600);
 }
 let preBusy = false;
 async function preNorm() { // measure the next tracks while the current one plays, so they start at the right level
@@ -1189,7 +1218,7 @@ function notifyTrack(t) { // pop-up when a track starts while the window is clos
     let thumb = null;
     if (u) { try { const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 112; const q = Math.min(im.naturalWidth, im.naturalHeight);
       c.getContext('2d').drawImage(im, (im.naturalWidth - q) / 2, (im.naturalHeight - q) / 2, q, q, 0, 0, 112, 112); thumb = c.toDataURL('image/jpeg', 0.85); } catch {} }
-    const cs = getComputedStyle(document.documentElement), v = (k) => cs.getPropertyValue(k).trim();
+    const cs = getComputedStyle(document.documentElement), v = (k) => (coverPals ? coverPals.vivid[k] : cs.getPropertyValue(k).trim());
     window.api.trackChanged({ title: t.title, artist: t.artist, cover: thumb, bg: v('--bg'), surface: v('--surface'), fg: v('--text'), muted: v('--muted'), accent: v('--accent'), ink: v('--accent-ink') });
   });
 }
@@ -1332,10 +1361,10 @@ document.addEventListener('visibilitychange', () => { if (!isHidden()) onVisible
 window.api.onVis((v, fresh) => { uiHidden = !v; document.body.classList.toggle('still', !v); if (!v && st.pinMode === 'on') setTimeout(keepShown, 60); if (v) { onVisible(); if (fresh && queue.length) tab('play'); } }); // fresh = reopened from the tray
 audio.onloadedmetadata = () => { $('#dur').textContent = fmt(audio.duration); };
 audio.onplay = audio.onpause = () => {
-  document.body.classList.toggle('playing', !audio.paused); engineSync(); applyCrackle();
+  document.body.classList.toggle('playing', !audio.paused); engineSync(); applyCrackle(); if (window.lyricsReady) syncLyrics();
   const h = audio.paused ? PLAY : PAUSE; $('#pp').innerHTML = h; document.querySelectorAll('.nowbtn').forEach((b) => { b.innerHTML = h; }); report(); startLoop();
 };
-audio.onseeked = engineSync;
+audio.onseeked = () => { engineSync(); if (window.lyricsReady) syncLyrics(); };
 audio.onended = () => next(true);
 audio.onerror = () => { if (queue.length > 1) next(true); };
 if ('mediaSession' in navigator) {
@@ -1863,6 +1892,7 @@ function buildFx() {
        <div class="presetrow"><select id="presetSel" aria-label="Equalizer preset"></select><button class="chip" id="presetSave">Save…</button><button class="chip" id="presetDel">Delete</button></div>
        <div class="savebox" id="saveBox" hidden><input type="text" id="presetName" maxlength="24" placeholder="Preset name"><button class="chip prim" id="presetOk">Save</button><button class="chip" id="presetCancel">Cancel</button></div>
        ${row('gain')}
+       <div class="devrow"><span id="devName"></span><button class="chip" id="devLink" type="button"></button></div>
        <div class="eq">${EQ_F.map((_, i) => `<div class="band"><output id="eo-${i}"></output><div class="vs"><input type="range" data-eq="${i}" min="-12" max="12" step="0.5" aria-label="${EQ_L[i]} Hz"></div><span>${EQ_L[i]}</span></div>`).join('')}</div>
      </div>`;
   const L = $('#fxlist'), unit = (b) => { const e = L.querySelector('[data-blk="' + b + '"]'); return e.parentElement !== L ? e.parentElement : e; };
@@ -1871,10 +1901,10 @@ function buildFx() {
   L.prepend(L.querySelector('.fxbar'));
   // the 10-band equalizer is folded unless opened (remembered)
   const eqb = L.querySelector('[data-blk=eq]'), title = eqb.querySelector('.sec span'), fold = document.createElement('button');
-  fold.className = 'eqfold'; fold.id = 'eqFold'; fold.textContent = 'Equalizer · 10 bands'; title.replaceWith(fold);
+  fold.className = 'eqfold'; fold.id = 'eqFold'; fold.textContent = 'EQ'; title.replaceWith(fold);
   let open = false; try { open = localStorage.getItem('eqOpen') === '1'; } catch {}
   eqb.classList.toggle('folded', !open); fold.setAttribute('aria-expanded', open);
-  renderPresetSel(); renderFxpSel(); syncFx();
+  renderPresetSel(); renderFxpSel(); syncFx(); renderDevice();
 }
 function setFill(inp) { inp.style.setProperty('--p', ((inp.value - inp.min) / (inp.max - inp.min) * 100) + '%'); }
 const pt = (deg, r) => (24 + r * Math.sin(deg * Math.PI / 180)).toFixed(2) + ' ' + (24 - r * Math.cos(deg * Math.PI / 180)).toFixed(2);
@@ -1934,7 +1964,7 @@ function syncFx() {
   $('#dSyncBtn').classList.toggle('on', !!fx.dSync);
   const synced = fx.dSync && trackBpm > 0, ti = document.querySelector('#fxlist input[data-k=dTime]');
   ti.disabled = synced; if (synced) $('#o-dTime').textContent = Math.round(delayTime() * 1000) + ' ms';
-  drawKnobs(); drawDual(); syncPresetSel(); syncFxp(); syncBpm();
+  drawKnobs(); drawDual(); syncPresetSel(); syncFxp(); syncBpm(); renderDevice();
   $('#fxBypassBtn').setAttribute('aria-pressed', fxBypass); $('#fxlist').classList.toggle('bypassed', fxBypass);
 }
 $('#fxlist').addEventListener('input', (e) => {
@@ -1966,6 +1996,7 @@ $('#fxlist').addEventListener('click', (e) => {
     if (k === 'rType') applyReverb(true); else if (k === 'mType') applyMod(); else applyDelay();
     syncFx(); saveFx(); return;
   }
+  if (e.target.id === 'devLink') { toggleDevice(); return; }
   if (e.target.id === 'fxBypassBtn') { fxBypass = !fxBypass; applyAll(); updateEngine(); syncFx(); return; }
   if (e.target.id === 'eqFold') { const b = e.target.closest('.blk'), open = b.classList.toggle('folded') === false; e.target.setAttribute('aria-expanded', open); try { localStorage.setItem('eqOpen', open ? '1' : '0'); } catch {} return; }
   const tg = e.target.closest('[data-fxtog]');
@@ -2042,6 +2073,45 @@ setInterval(() => { // limiter lamp: only looked at while the Sound tab is on sc
   else if (performance.now() > limUntil) $('#limLamp').classList.remove('hot');
 }, 120);
 let limUntil = 0;
+/* ---------- equalizer linked to an audio output (speaker, headset): applied when Windows switches to it ---------- */
+let curDevice = '', beforeDevice = null, devEq = {};
+try { devEq = JSON.parse(localStorage.getItem('deviceEq') || '{}'); } catch {}
+const saveDevEq = () => { try { localStorage.setItem('deviceEq', JSON.stringify(devEq)); } catch {} };
+const eqState = () => ({ eq: fx.eq.slice(), gain: fx.gain, on: fx.on.eq });
+function setEqState(v) { fx.eq = v.eq.slice(); fx.gain = v.gain; fx.on.eq = v.on; applyEq(); syncFx(); saveFx(); }
+const linkedCurve = (link) => (link.preset && allPresets()[link.preset]) || link; // follows later changes of the preset
+function renderDevice() {
+  const name = document.getElementById('devName'), btn = document.getElementById('devLink'); if (!btn) return;
+  const link = devEq[curDevice], c = link && linkedCurve(link), same = !!c && sameEq(c.eq, fx.eq) && c.gain === fx.gain;
+  name.textContent = curDevice ? curDevice + (link ? ' → ' + (link.preset || 'custom curve') : '') : 'No audio output found';
+  name.title = curDevice;
+  btn.hidden = !curDevice; btn.textContent = !link ? 'Link EQ' : same ? 'Unlink' : 'Update link';
+  btn.title = !link ? 'Use this equalizer whenever this output is connected' : '';
+}
+function toggleDevice() {
+  if (!curDevice) return;
+  const link = devEq[curDevice], c = link && linkedCurve(link);
+  if (link && sameEq(c.eq, fx.eq) && c.gain === fx.gain) { delete devEq[curDevice]; beforeDevice = null; }
+  else { devEq[curDevice] = { preset: matchPreset(), eq: fx.eq.slice(), gain: fx.gain }; if (!fx.on.eq) { fx.on.eq = true; applyEq(); saveFx(); } }
+  saveDevEq(); syncFx();
+}
+const cleanName = (label) => String(label || '').replace(/^(default|communications|par défaut)\s*-\s*/i, '').trim();
+async function checkDevice() {
+  let outs = [];
+  try { outs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput'); } catch {}
+  const def = outs.find((d) => d.deviceId === 'default') || outs[0];
+  const real = def && outs.find((d) => d.deviceId !== 'default' && d.deviceId !== 'communications' && d.groupId === def.groupId && d.label);
+  const name = def ? cleanName((real || def).label) : '';
+  if (name === curDevice) return;
+  curDevice = name;
+  const link = devEq[name];
+  if (link) { if (!beforeDevice) beforeDevice = eqState(); const c = linkedCurve(link); setEqState({ eq: c.eq, gain: c.gain, on: true }); }
+  else if (beforeDevice) { setEqState(beforeDevice); beforeDevice = null; } // back to what was set before the linked output
+  renderDevice();
+}
+let devTimer = 0;
+if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(devTimer); devTimer = setTimeout(checkDevice, 500); });
+setTimeout(checkDevice, 0);
 $('#scrollSpeed').addEventListener('dblclick', () => { st.scroll = 50; saveSt(); syncSettings(); }); // double-click on a slider = default value
 buildFx();
 
@@ -2205,6 +2275,7 @@ $('#tbMin').onclick = () => window.api.minimize();
 $('#tbPin').onclick = () => { st.pin = !st.pin; st.pinMode = st.pin ? 'click' : 'off'; saveSt(); syncSettings(); sendCfg(); };
 $('#tbClose').onclick = () => window.api.quit();
 function syncSettings() {
+  $('#lyrRow').hidden = !window.api.lyrics;
   $('#uiScale').value = st.scale; $('#o-uiScale').textContent = st.scale + ' %'; $('#scaleRow').hidden = !window.api.showInFolder; // needs the matching main process
   $('#stage').style.cursor = st.coverToggle ? 'pointer' : '';
   document.querySelectorAll('#v-set .tog').forEach((b) => {
@@ -2220,7 +2291,7 @@ function syncSettings() {
 }
 $('#v-set').addEventListener('click', (e) => {
   const b = e.target.closest('.tog');
-  if (b) { st[b.dataset.opt] = !st[b.dataset.opt]; saveSt(); syncSettings(); sendCfg(); if (b.dataset.opt === 'norm') refreshNorm(); return; }
+  if (b) { st[b.dataset.opt] = !st[b.dataset.opt]; saveSt(); syncSettings(); sendCfg(); if (b.dataset.opt === 'norm') refreshNorm(); if (b.dataset.opt === 'lyricsOnline' && window.lyricsReady) loadLyrics(); return; }
   const sb = e.target.closest('.seg button'); if (!sb) return;
   const k = sb.closest('.seg').dataset.seg;
   if (k === 'theme') { applyTheme(sb.dataset.v); return; }
@@ -2270,6 +2341,7 @@ function tab(name) {
     $('#v-' + n).classList.toggle('on', n === name);
     $('#t-' + n).classList.toggle('on', n === name);
   }
+  paintCover();
   if (name === 'lib' && from !== 0 && queue.length) revealCurrent();
   requestAnimationFrame(refreshAutoMq);
 }
@@ -2331,6 +2403,40 @@ $('#rescan').onclick = async () => { artistOf = {}; saveArtistOf(); tab('lib'); 
 window.api.onProgress((n) => { const p = document.querySelector('.empty p'); if (p) p.textContent = n + ' files scanned…'; });
 window.api.getLibrary().then(setLib);
 syncSettings(); sendCfg(); setTimeout(keepShown, 400);
+/* ---------- lyrics: looked up a moment after the music starts, shown by the main process in its own window ---------- */
+let lyr = null, lyrToken = 0, lyrTimer = 0;
+function queueLyrics() {
+  lyr = null; lyrToken++; clearTimeout(lyrTimer); drawLyricsBtn('Looking for lyrics…'); sendLyrics();
+  lyrTimer = setTimeout(loadLyrics, 900);
+}
+async function loadLyrics() {
+  const t = queue[qi]; if (!t || !window.api.lyrics) return;
+  if (!(audio.duration > 0)) { clearTimeout(lyrTimer); lyrTimer = setTimeout(loadLyrics, 500); return; }
+  const my = ++lyrToken;
+  const r = await window.api.lyrics({ file: t.file, title: t.title, artist: t.artist === 'Unknown artist' ? '' : t.artist, album: t.album === 'Unknown album' ? '' : t.album, duration: audio.duration }, st.lyricsOnline && navigator.onLine);
+  if (my !== lyrToken || queue[qi] !== t) return;
+  lyr = r; drawLyricsBtn(); sendLyrics();
+}
+const hasLyrics = () => !!(lyr && lyr.lines);
+function drawLyricsBtn(wait) {
+  const b = $('#lyrBtn'); b.hidden = !window.api.lyrics; b.disabled = !hasLyrics();
+  b.setAttribute('aria-pressed', hasLyrics() && st.lyricsOpen);
+  b.title = wait || (hasLyrics() ? (lyr.status === 'synced' ? 'Lyrics' : 'Lyrics (not synced)') + ' · ' + lyr.source
+    : lyr && lyr.status === 'offline' ? (st.lyricsOnline ? 'No internet connection' : 'Online lyrics search is off') : 'No lyrics found');
+}
+function sendLyrics() {
+  if (!window.api.lyricsView) return;
+  const cs = getComputedStyle(document.documentElement), colors = {};
+  for (const k of ['--bg', '--surface2', '--text', '--muted', '--accent-text']) colors[k] = coverPals ? coverPals.calm[k] : cs.getPropertyValue(k).trim();
+  window.api.lyricsView({ open: st.lyricsOpen, data: hasLyrics() ? { lines: lyr.lines, synced: lyr.status === 'synced', colors } : null });
+  syncLyrics();
+}
+function syncLyrics() { if (window.api.lyricsSync && st.lyricsOpen && hasLyrics()) window.api.lyricsSync({ pos: audio.currentTime, playing: !audio.paused, rate: audio.playbackRate }); }
+setInterval(() => { if (!audio.paused) syncLyrics(); }, 1000);
+$('#lyrBtn').addEventListener('click', () => { st.lyricsOpen = !st.lyricsOpen; saveSt(); drawLyricsBtn(); sendLyrics(); });
+window.addEventListener('online', () => { if (lyr && lyr.status === 'offline') loadLyrics(); });
+window.lyricsReady = true;
+drawLyricsBtn('No lyrics');
 </script>
 </body>
 </html>

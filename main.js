@@ -4,6 +4,7 @@ const fs = require('fs');
 const mm = require('music-metadata');
 const { readTags, applyTags } = require('./tags');
 const popup = require('./popup');
+const lyrics = require('./lyrics');
 
 // Low-memory settings: no GPU process, small JS heap, no spellcheck
 app.disableHardwareAcceleration();
@@ -102,7 +103,7 @@ function showWindow() {
 }
 function closeWindow() {
   if (inTaskbar() || !shown) return; // in taskbar mode the window stays where it is
-  shown = false; lastHide = Date.now();
+  shown = false; lastHide = Date.now(); lyrics.hide();
   animate(90, (t) => { const e = ease(t); win.setOpacity(1 - e); put(base.dir * 10 * e); }, () => { win.hide(); win.setOpacity(1); win.webContents.send('vis', false); });
 }
 
@@ -149,6 +150,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false, spellcheck: false, zoomFactor: W / 360 }
   });
   win.removeMenu();
+  lyrics.attach(win, scale); // the lyrics window follows this one
   win.webContents.once('did-finish-load', () => {
     win.webContents.setZoomFactor(W / 360);
     if (inTaskbar()) { shown = true; positionTaskbar(); win.show(); win.webContents.send('vis', true); }

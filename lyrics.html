@@ -1,0 +1,60 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+:root{--bg:#000;--surface2:#1d1c22;--text:#f3eee6;--muted:#9d99aa;--accent-text:#f5c56b}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:600 15px/1.35 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;user-select:none;cursor:default}
+body{box-sizing:border-box;border:1px solid var(--surface2)}
+#box{height:100%;overflow-y:auto;scroll-behavior:smooth;text-align:center;padding:0 14px;box-sizing:border-box}
+#box::-webkit-scrollbar{width:0}
+.pad{height:42%}
+.ln{margin:0;padding:4px 0;opacity:.55;transition:opacity .2s}
+.ln.cur{opacity:1;font-size:17px}
+.ln.past{color:var(--muted);opacity:.6}
+.ln.cur span{color:var(--text)}
+.ln.cur span.said{color:var(--muted);opacity:.55}
+.plain .ln{opacity:1;font-weight:500}
+.plain .pad{height:8px}
+.note{font-size:10.5px;color:var(--accent-text);font-weight:600;padding:2px 0 6px}
+</style></head>
+<body><div id="box"></div>
+<script>
+const box = document.getElementById('box');
+let lines = [], els = [], synced = false, pos = 0, rate = 1, at = 0, playing = false, cur = -2, timer = null;
+function words(l, i) { // word times: given by the file, otherwise spread over the line by word length (an estimate)
+  if (l.words) return l.words;
+  const list = l.text.match(/\S+\s*/g) || [], next = lines[i + 1] ? lines[i + 1].t : l.t + 4, total = list.join('').length || 1;
+  const dur = Math.max(0.4, Math.min((next - l.t) * 0.92, total * 0.09 + 0.8));
+  let n = 0; return list.map((w) => { const t = l.t + dur * n / total; n += w.length; return { t, w }; });
+}
+function build(d) {
+  for (const [k, v] of Object.entries(d.colors || {})) if (v) document.documentElement.style.setProperty(k, v);
+  synced = d.synced; lines = d.lines; cur = -2; box.textContent = ''; box.className = synced ? '' : 'plain';
+  const add = (cls, text) => { const p = document.createElement('p'); p.className = cls; if (text !== undefined) p.textContent = text; box.appendChild(p); return p; };
+  add('pad');
+  if (!synced) add('note', 'Not synced');
+  els = lines.map((l, i) => {
+    const p = add('ln', synced ? undefined : l.text || '\u00a0');
+    if (synced) { const w = l.text ? words(l, i) : [{ t: l.t, w: '♪' }]; p._w = w.map((x) => { const s = document.createElement('span'); s.textContent = x.w; p.appendChild(s); return { t: x.t, s }; }); }
+    return p;
+  });
+  add('pad'); box.scrollTop = 0; tick();
+}
+const now = () => pos + (playing ? (performance.now() - at) / 1000 * rate : 0);
+function tick() {
+  if (!synced || !els.length) return;
+  const t = now() + 0.15; let i = -1; while (i + 1 < lines.length && lines[i + 1].t <= t) i++;
+  if (i !== cur) {
+    cur = i;
+    els.forEach((e, k) => { e.classList.toggle('cur', k === i); e.classList.toggle('past', k < i); if (k !== i) e._w.forEach((w) => w.s.classList.remove('said')); });
+    const e = els[Math.max(0, i)]; box.scrollTop = e.offsetTop - (box.clientHeight - e.offsetHeight) / 2;
+  }
+  if (i >= 0) for (const w of els[i]._w) w.s.classList.toggle('said', w.t <= t);
+}
+function run() { // a light timer, only while something moves
+  const need = playing && synced && !document.hidden;
+  if (need && !timer) timer = setInterval(tick, 90); else if (!need && timer) { clearInterval(timer); timer = null; }
+}
+window.lyr.onData((d) => { build(d); run(); });
+window.lyr.onSync((s) => { pos = s.pos; rate = s.rate; playing = s.playing; at = performance.now(); tick(); run(); });
+document.addEventListener('visibilitychange', run);
+</script></body></html>
