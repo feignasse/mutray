@@ -361,7 +361,7 @@ input[type=range]:disabled{opacity:.45}
 .ctrl .lyrbtn{position:absolute;left:0;top:50%;transform:translateY(-50%);width:32px;height:32px;padding:0;display:grid;place-items:center}
 .ctrl .lyrbtn[hidden]{display:none}
 .ctrl .lyrbtn svg{width:20px;height:20px}
-.ctrl .lyrbtn:disabled{opacity:.28;cursor:default}
+.ctrl .lyrbtn[aria-disabled=true]{opacity:.28}
 .ctrl .lyrbtn[aria-pressed=true]{color:var(--accent-text)}
 .devrow{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:11px;color:var(--muted)}
 .devrow span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -386,7 +386,7 @@ input[type=range]:disabled{opacity:.45}
       <div class="seek"><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position"><div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div></div>
       <div class="tip" id="nextTip" hidden></div>
       <div class="ctrl">
-<button class="icon-btn lyrbtn" id="lyrBtn" type="button" disabled hidden aria-pressed="false" aria-label="Lyrics" title="Lyrics"><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm3 5v2h10V9zm0 4v2h7v-2z"/></svg></button>
+<button class="icon-btn lyrbtn" id="lyrBtn" type="button" hidden aria-disabled="true" aria-pressed="false" aria-label="Lyrics" title="Lyrics"><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm3 5v2h10V9zm0 4v2h7v-2z"/></svg></button>
         <button class="icon-btn" id="shuffle" aria-label="Shuffle"><svg viewBox="0 0 24 24"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></button>
         <button class="icon-btn" id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
         <button class="icon-btn big" id="pp" aria-label="Play / pause"></button>
@@ -1287,6 +1287,7 @@ function setPanelBg(im) { // bottom strip of the cover, enlarged and blurred
   const c2 = document.createElement('canvas'); c2.width = 144; c2.height = 76;
   const g = c2.getContext('2d'); g.filter = 'blur(11px)'; g.drawImage(c, -16, -10, 176, 96);
   $('#v-play').style.setProperty('--blur-bg', 'url(' + c2.toDataURL('image/jpeg', 0.85) + ')');
+  if (window.lyricsReady) setTimeout(sendLyrics, 50); // the lyrics window wears the same background
 }
 function trayIcon() { // the cover itself, edge to edge; grey and darker while paused
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -2409,31 +2410,33 @@ function queueLyrics() {
   lyr = null; lyrToken++; clearTimeout(lyrTimer); drawLyricsBtn('Looking for lyrics…'); sendLyrics();
   lyrTimer = setTimeout(loadLyrics, 900);
 }
-async function loadLyrics() {
+async function loadLyrics(again) {
   const t = queue[qi]; if (!t || !window.api.lyrics) return;
-  if (!(audio.duration > 0)) { clearTimeout(lyrTimer); lyrTimer = setTimeout(loadLyrics, 500); return; }
+  if (!(audio.duration > 0)) { clearTimeout(lyrTimer); lyrTimer = setTimeout(() => loadLyrics(again), 500); return; }
   const my = ++lyrToken;
-  const r = await window.api.lyrics({ file: t.file, title: t.title, artist: t.artist === 'Unknown artist' ? '' : t.artist, album: t.album === 'Unknown album' ? '' : t.album, duration: audio.duration }, st.lyricsOnline && navigator.onLine);
+  const r = await window.api.lyrics({ file: t.file, title: t.title, artist: t.artist === 'Unknown artist' ? '' : t.artist, album: t.album === 'Unknown album' ? '' : t.album, duration: audio.duration, again: again === true }, st.lyricsOnline && navigator.onLine);
   if (my !== lyrToken || queue[qi] !== t) return;
   lyr = r; drawLyricsBtn(); sendLyrics();
 }
 const hasLyrics = () => !!(lyr && lyr.lines);
 function drawLyricsBtn(wait) {
-  const b = $('#lyrBtn'); b.hidden = !window.api.lyrics; b.disabled = !hasLyrics();
+  const b = $('#lyrBtn'); b.hidden = !window.api.lyrics; b.setAttribute('aria-disabled', !hasLyrics());
   b.setAttribute('aria-pressed', hasLyrics() && st.lyricsOpen);
   b.title = wait || (hasLyrics() ? (lyr.status === 'synced' ? 'Lyrics' : 'Lyrics (not synced)') + ' · ' + lyr.source
-    : lyr && lyr.status === 'offline' ? (st.lyricsOnline ? 'No internet connection' : 'Online lyrics search is off') : 'No lyrics found');
+    : lyr && lyr.status === 'offline' ? (st.lyricsOnline ? 'No internet connection' : 'Online lyrics search is off') : 'No lyrics found') + (!wait && !hasLyrics() ? ' · click to search again' : '');
 }
 function sendLyrics() {
   if (!window.api.lyricsView) return;
   const cs = getComputedStyle(document.documentElement), colors = {};
-  for (const k of ['--bg', '--surface2', '--text', '--muted', '--accent-text']) colors[k] = coverPals ? coverPals.calm[k] : cs.getPropertyValue(k).trim();
-  window.api.lyricsView({ open: st.lyricsOpen, data: hasLyrics() ? { lines: lyr.lines, synced: lyr.status === 'synced', colors } : null });
+  for (const k of ['--bg', '--surface2', '--text', '--muted', '--accent-text']) colors[k] = coverPals ? coverPals.vivid[k] : cs.getPropertyValue(k).trim(); // the colours of the Player
+  window.api.lyricsView({ open: st.lyricsOpen, data: hasLyrics() ? { lines: lyr.lines, synced: lyr.status === 'synced', colors, bg: $('#v-play').style.getPropertyValue('--blur-bg') } : null });
   syncLyrics();
 }
 function syncLyrics() { if (window.api.lyricsSync && st.lyricsOpen && hasLyrics()) window.api.lyricsSync({ pos: audio.currentTime, playing: !audio.paused, rate: audio.playbackRate }); }
 setInterval(() => { if (!audio.paused) syncLyrics(); }, 1000);
-$('#lyrBtn').addEventListener('click', () => { st.lyricsOpen = !st.lyricsOpen; saveSt(); drawLyricsBtn(); sendLyrics(); });
+$('#lyrBtn').addEventListener('click', () => {
+  if (!hasLyrics()) { if (queue[qi]) { drawLyricsBtn('Looking for lyrics…'); loadLyrics(true); } return; }
+  st.lyricsOpen = !st.lyricsOpen; saveSt(); drawLyricsBtn(); sendLyrics(); });
 window.addEventListener('online', () => { if (lyr && lyr.status === 'offline') loadLyrics(); });
 window.lyricsReady = true;
 drawLyricsBtn('No lyrics');

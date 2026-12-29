@@ -48,15 +48,43 @@ async function api(route, params) {
   if (!r.ok) throw new Error('lrclib ' + r.status);
   return r.json();
 }
+// Tags are rarely written the way the lyrics database writes them: try cleaned-up titles and artist names
+const norm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const EXTRA = /remaster|version|edit\b|mix\b|live\b|mono|stereo|feat\.?|ft\.|official|video|audio|lyrics|bonus|deluxe|explicit|\b(19|20)\d\d\b/i;
+function cleanTitle(t) {
+  return String(t).replace(/_/g, ' ').replace(/^\s*\d{1,3}\s*[-.)]\s+/, '')            // "03 - Title"
+    .replace(/\s*[([{][^)\]}]*[)\]}]/g, (m) => (EXTRA.test(m) ? '' : m))              // "(Remastered 2011)"
+    .replace(/\s+[-–]\s+[^-–]*$/, (m) => (EXTRA.test(m) ? '' : m))                    // " - Radio Edit"
+    .replace(/\s+(feat\.?|ft\.)\s.*$/i, '').trim() || String(t);
+}
+const firstArtist = (a) => String(a).split(/\s*(?:;|\/|,|\bfeat\.?\s|\bft\.\s|\bfeaturing\b|\s&\s|\sx\s|\svs\.?\s)\s*/i)[0].trim() || String(a);
+function identify(q) { // artist / title from the tags, or from a file named "Artist - Title"
+  let { title, artist } = q;
+  if (!artist || artist === 'Unknown artist') {
+    const m = path.basename(q.file || '', path.extname(q.file || '')).replace(/^\s*\d{1,3}\s*[-._)]\s+/, '').match(/^(.+?)\s+[-–]\s+(.+)$/);
+    if (m) { artist = m[1]; title = m[2]; } else artist = '';
+  }
+  return { title: String(title || ''), artist: String(artist || '') };
+}
+const overlap = (a, b) => !!a && !!b && (a === b || (' ' + a + ' ').includes(' ' + b + ' ') || (' ' + b + ' ').includes(' ' + a + ' '));
 async function webLyrics(q) { // -> { synced, plain, instrumental }, throws when the service cannot be reached
-  const title = String(q.title).replace(/\s*[([][^)\]]*(remaster|version|edit|feat\.?|ft\.?)[^)\]]*[)\]]/ig, '').trim() || q.title;
-  const exact = q.album && q.duration ? await api('get', { track_name: title, artist_name: q.artist, album_name: q.album, duration: Math.round(q.duration) }) : null;
+  const { title, artist } = identify(q), short = cleanTitle(title), lead = firstArtist(artist), dur = +q.duration || 0;
+  const exact = q.album && dur ? await api('get', { track_name: title, artist_name: artist, album_name: q.album, duration: Math.round(dur) }) : null;
   if (exact && (exact.syncedLyrics || exact.instrumental)) return { synced: exact.syncedLyrics, plain: exact.plainLyrics, instrumental: !!exact.instrumental };
-  const list = (await api('search', { track_name: title, artist_name: q.artist })) || [];
-  const near = list.filter((x) => !q.duration || Math.abs(x.duration - q.duration) <= 3).sort((a, b) => Math.abs(a.duration - q.duration) - Math.abs(b.duration - q.duration));
-  const synced = near.find((x) => x.syncedLyrics); // a synced version must match the length, or it would drift
-  const plain = (exact && exact.plainLyrics) || (synced || near.find((x) => x.plainLyrics) || list.find((x) => x.plainLyrics) || {}).plainLyrics;
-  return { synced: synced && synced.syncedLyrics, plain, instrumental: false };
+  const tries = [{ track_name: title, artist_name: artist }, { track_name: short, artist_name: artist }, { track_name: short, artist_name: lead }, { q: lead + ' ' + short }];
+  const done = new Set(); let plain = (exact && exact.plainLyrics) || null;
+  const off = (x) => (dur ? Math.abs(x.duration - dur) : 0);
+  for (const params of tries) {
+    const key = JSON.stringify(params).toLowerCase(); if (done.has(key)) continue; done.add(key);
+    const list = ((await api('search', params)) || []).filter((x) => { // the right song by the right artist only: wrong words are worse than none
+      const t = norm(cleanTitle(x.trackName || '')), a = norm(x.artistName);
+      return overlap(t, norm(short)) && (overlap(a, norm(lead)) || overlap(a, norm(artist)));
+    }).sort((a, b) => off(a) - off(b));
+    const synced = list.find((x) => x.syncedLyrics && off(x) <= 4); // a synced version must match the length, or it would drift
+    if (synced) return { synced: synced.syncedLyrics, plain: synced.plainLyrics, instrumental: false };
+    if (!plain) plain = (list.find((x) => x.plainLyrics) || {}).plainLyrics || null;
+  }
+  return { synced: null, plain, instrumental: false };
 }
 
 const cacheFile = () => path.join(app.getPath('userData'), 'lyrics.json');
@@ -68,12 +96,13 @@ const saveCache = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => 
 async function getLyrics(q, online) {
   const local = localLyrics(q.file);
   if (local && local.status === 'synced') return local;
-  const key = [q.artist, q.title, Math.round(q.duration || 0)].join('|').toLowerCase();
+  const id = identify(q), key = ['v2', id.artist, id.title, Math.round(q.duration || 0)].join('|').toLowerCase(); // v2: the old, stricter search is forgotten
   let hit = loadCache()[key];
   if (hit && !hit.synced && !hit.plain && !hit.instrumental && Date.now() - hit.at > RETRY) hit = null;
+  if (q.again && online) hit = null; // asked to search again
   if (!hit) {
     if (!online) return local || { status: 'offline' };
-    if (!q.title || !q.artist || q.artist === 'Unknown artist') return local || { status: 'none' };
+    if (!id.title || !id.artist) return local || { status: 'none' };
     try { hit = Object.assign(await webLyrics(q), { at: Date.now() }); cache[key] = hit; saveCache(); }
     catch { return local || { status: 'offline' }; }
   }
@@ -128,6 +157,7 @@ exports.attach = (mainWindow, scale) => {
 };
 exports.hide = () => { closing = true; if (win && !win.isDestroyed()) win.hide(); };
 exports.parseLrc = parseLrc;
+exports.cleanTitle = cleanTitle; exports.firstArtist = firstArtist;
 
 ipcMain.handle('lyrics-get', (_e, q, online) => getLyrics(q || {}, online).catch(() => ({ status: 'none' })));
 ipcMain.on('lyrics-view', (_e, v) => { // v: { open, data: { lines, synced, colors } | null }

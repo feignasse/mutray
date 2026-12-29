@@ -1,60 +1,75 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <style>
 :root{--bg:#000;--surface2:#1d1c22;--text:#f3eee6;--muted:#9d99aa;--accent-text:#f5c56b}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:600 15px/1.35 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;user-select:none;cursor:default}
-body{box-sizing:border-box;border:1px solid var(--surface2)}
-#box{height:100%;overflow-y:auto;scroll-behavior:smooth;text-align:center;padding:0 14px;box-sizing:border-box}
-#box::-webkit-scrollbar{width:0}
-.pad{height:42%}
-.ln{margin:0;padding:4px 0;opacity:.55;transition:opacity .2s}
-.ln.cur{opacity:1;font-size:17px}
-.ln.past{color:var(--muted);opacity:.6}
-.ln.cur span{color:var(--text)}
-.ln.cur span.said{color:var(--muted);opacity:.55}
-.plain .ln{opacity:1;font-weight:500}
-.plain .pad{height:8px}
-.note{font-size:10.5px;color:var(--accent-text);font-weight:600;padding:2px 0 6px}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:650 15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;user-select:none;cursor:default}
+/* the same background as the bottom of the Player: the blurred strip of the cover under a veil of the theme colour */
+body{position:relative;isolation:isolate}
+body::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--blur-bg,none) center/100% 100% no-repeat}
+body::after{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--bg) 62%,transparent)}
+#box{position:absolute;inset:0;overflow:hidden;text-align:center;
+  -webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+#roll{padding:0 26px;word-spacing:.18em;will-change:transform;transition:transform .75s cubic-bezier(.25,.8,.25,1)}
+.ln{margin:0;padding:5px 0;opacity:.42;transform:scale(.95);transition:opacity .55s ease,transform .55s cubic-bezier(.25,.8,.25,1)}
+.ln.cur{opacity:1;transform:scale(1.07)}
+.ln.past{opacity:.28}
+.w{display:inline-block;transform-origin:50% 75%;transition:transform .28s cubic-bezier(.3,1.5,.5,1),color .4s ease,opacity .4s ease,text-shadow .3s ease}
+.ln.cur .w.said{color:var(--muted);opacity:.62}
+.ln.cur .w.now{color:var(--accent-text);opacity:1;transform:scale(var(--k,1.18));text-shadow:0 0 12px color-mix(in srgb,var(--accent-text) 45%,transparent)}
+.plain#box{overflow-y:auto;scroll-behavior:smooth;-webkit-mask-image:none}
+.plain#box::-webkit-scrollbar{width:0}
+.plain #roll{transition:none;padding:8px 18px}
+.plain .ln{opacity:1;transform:none;font-weight:500}
+.note{font-size:10.5px;color:var(--accent-text);padding-bottom:6px}
 </style></head>
-<body><div id="box"></div>
+<body><div id="box"><div id="roll"></div></div>
 <script>
-const box = document.getElementById('box');
-let lines = [], els = [], synced = false, pos = 0, rate = 1, at = 0, playing = false, cur = -2, timer = null;
+const box = document.getElementById('box'), roll = document.getElementById('roll');
+let lines = [], els = [], sig = '', synced = false, pos = 0, rate = 1, at = 0, playing = false, last = 0, cur = -2, frame = 0;
 function words(l, i) { // word times: given by the file, otherwise spread over the line by word length (an estimate)
-  if (l.words) return l.words;
-  const list = l.text.match(/\S+\s*/g) || [], next = lines[i + 1] ? lines[i + 1].t : l.t + 4, total = list.join('').length || 1;
-  const dur = Math.max(0.4, Math.min((next - l.t) * 0.92, total * 0.09 + 0.8));
-  let n = 0; return list.map((w) => { const t = l.t + dur * n / total; n += w.length; return { t, w }; });
+  const next = lines[i + 1] ? lines[i + 1].t : l.t + 5;
+  if (l.words) return l.words.map((w, k) => ({ t: w.t, end: l.words[k + 1] ? l.words[k + 1].t : Math.min(next, w.t + 1.2), w: w.w }));
+  const list = l.text.match(/\S+/g) || ['♪'], total = list.reduce((n, w) => n + w.length + 1, 0);
+  const dur = Math.max(0.5, Math.min((next - l.t) * 0.92, total * 0.09 + 0.8));
+  let n = 0; return list.map((w) => { const t = l.t + dur * n / total; n += w.length + 1; return { t, end: l.t + dur * n / total, w }; });
 }
+function add(cls, text) { const p = document.createElement('p'); p.className = cls; if (text !== undefined) p.textContent = text; roll.appendChild(p); return p; }
 function build(d) {
-  for (const [k, v] of Object.entries(d.colors || {})) if (v) document.documentElement.style.setProperty(k, v);
-  synced = d.synced; lines = d.lines; cur = -2; box.textContent = ''; box.className = synced ? '' : 'plain';
-  const add = (cls, text) => { const p = document.createElement('p'); p.className = cls; if (text !== undefined) p.textContent = text; box.appendChild(p); return p; };
-  add('pad');
+  const st = document.documentElement.style;
+  for (const [k, v] of Object.entries(d.colors || {})) if (v) st.setProperty(k, v);
+  st.setProperty('--blur-bg', d.bg || 'none');
+  const next = JSON.stringify([d.synced, d.lines]); if (next === sig) return; // only the colours changed
+  sig = next; synced = d.synced; lines = d.lines; cur = -2; last = 0; roll.textContent = ''; box.className = synced ? '' : 'plain';
   if (!synced) add('note', 'Not synced');
   els = lines.map((l, i) => {
-    const p = add('ln', synced ? undefined : l.text || '\u00a0');
-    if (synced) { const w = l.text ? words(l, i) : [{ t: l.t, w: '♪' }]; p._w = w.map((x) => { const s = document.createElement('span'); s.textContent = x.w; p.appendChild(s); return { t: x.t, s }; }); }
+    if (!synced) return add('ln', l.text || '\u00a0');
+    const p = add('ln');
+    p._w = words(l, i).map((x, k) => { if (k) p.appendChild(document.createTextNode(' ')); const s = document.createElement('span'); s.className = 'w'; s.textContent = x.w.trim(); p.appendChild(s); return { t: x.t, end: x.end, s }; });
     return p;
   });
-  add('pad'); box.scrollTop = 0; tick();
+  box.scrollTop = 0; roll.style.transform = ''; if (synced) { place(); paint(); }
 }
-const now = () => pos + (playing ? (performance.now() - at) / 1000 * rate : 0);
-function tick() {
+function place() { // the current line in the middle
+  const e = els[Math.max(0, cur)]; if (e && synced) roll.style.transform = `translateY(${box.clientHeight / 2 - e.offsetTop - e.offsetHeight / 2}px)`;
+}
+function paint() {
   if (!synced || !els.length) return;
-  const t = now() + 0.15; let i = -1; while (i + 1 < lines.length && lines[i + 1].t <= t) i++;
+  let t = pos + (playing ? (performance.now() - at) / 1000 * rate : 0) + 0.12;
+  if (t < last && last - t < 0.3) t = last; last = t; // small corrections of the clock never step backwards
+  let i = -1; while (i + 1 < lines.length && lines[i + 1].t <= t) i++;
   if (i !== cur) {
     cur = i;
-    els.forEach((e, k) => { e.classList.toggle('cur', k === i); e.classList.toggle('past', k < i); if (k !== i) e._w.forEach((w) => w.s.classList.remove('said')); });
-    const e = els[Math.max(0, i)]; box.scrollTop = e.offsetTop - (box.clientHeight - e.offsetHeight) / 2;
+    els.forEach((e, k) => { e.classList.toggle('cur', k === i); e.classList.toggle('past', k < i); if (k !== i) for (const w of e._w) w.s.classList.remove('said', 'now'); });
+    place();
   }
-  if (i >= 0) for (const w of els[i]._w) w.s.classList.toggle('said', w.t <= t);
+  if (i >= 0) for (const w of els[i]._w) { const on = t >= w.t && t < w.end; if (on && !w.s.classList.contains('now')) w.s.style.setProperty('--k', (1 + Math.min(0.26, 9 / (w.s.offsetWidth || 50))).toFixed(3)); w.s.classList.toggle('now', on); // long words grow less, so they never touch their neighbours
+    w.s.classList.toggle('said', t >= w.end); }
 }
-function run() { // a light timer, only while something moves
-  const need = playing && synced && !document.hidden;
-  if (need && !timer) timer = setInterval(tick, 90); else if (!need && timer) { clearInterval(timer); timer = null; }
-}
+function loop() { paint(); frame = playing && synced && !document.hidden ? requestAnimationFrame(loop) : 0; } // only while something moves
+const run = () => { if (!frame) loop(); };
 window.lyr.onData((d) => { build(d); run(); });
-window.lyr.onSync((s) => { pos = s.pos; rate = s.rate; playing = s.playing; at = performance.now(); tick(); run(); });
+window.lyr.onSync((s) => { pos = s.pos; rate = s.rate; playing = s.playing; at = performance.now(); run(); });
 document.addEventListener('visibilitychange', run);
-</script></body></html>
+addEventListener('resize', place);
+</script></body>
+</html>
