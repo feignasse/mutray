@@ -426,6 +426,15 @@ input[type=range]:disabled{opacity:.45}
 #qList .qx{border:0;background:none;color:var(--muted);cursor:pointer;padding:4px 6px}
 #qList li.none{color:var(--muted);font-size:12px;justify-content:center;padding:14px}
 #hotRow[hidden]{display:none}
+/* v20 */
+#qList::-webkit-scrollbar,#e-tracks::-webkit-scrollbar,#edit .card::-webkit-scrollbar{width:8px}
+#qList::-webkit-scrollbar-thumb,#e-tracks::-webkit-scrollbar-thumb,#edit .card::-webkit-scrollbar-thumb{background:var(--surface2);border-radius:4px}
+#edit .card::-webkit-scrollbar-track{margin:10px 0}
+html.tinted main{background:linear-gradient(180deg,var(--glow),var(--bg) 55%)}
+html.tinted .blk,html.tinted .cat{border-color:color-mix(in srgb,var(--accent) 34%,transparent)}
+html.tinted nav button.on{background:color-mix(in srgb,var(--accent) 30%,var(--surface))}
+html.tinted .qpanel{background:linear-gradient(180deg,var(--glow),var(--bg) 55%)}
+html.tinted .blk .sec,html.tinted .artist.open>.hd b{color:var(--accent-text)}
 </style>
 </head>
 <body>
@@ -494,6 +503,7 @@ input[type=range]:disabled{opacity:.45}
       <div class="opt"><span>Resume on startup</span><div class="seg" data-seg="resume"><button data-v="off">Off</button><button data-v="track">Track</button><button data-v="pos">Position</button></div></div>
       <div class="opt"><span>Cover style<small>Auto: spins when the picture is a record</small></span><div class="seg" data-seg="coverStyle"><button data-v="auto">Auto</button><button data-v="square">Square</button><button data-v="disc">Disc</button><button data-v="full">Full</button></div></div>
       <div class="opt"><span>Beat pulse</span><div class="seg" data-seg="pulse"><button data-v="off">Off</button><button data-v="subtle">Subtle</button><button data-v="strong">Strong</button></div></div>
+      <div class="opt"><span>Progress bar</span><div class="seg" data-seg="seekStyle"><button data-v="wave">Waveform</button><button data-v="line">Line</button></div></div>
       <div class="opt"><span>Time display</span><div class="seg" data-seg="timeMode"><button data-v="total">Total</button><button data-v="remaining">Remaining</button></div></div>
       <div class="opt"><span>Cover gestures<small>Swipe to change track, wheel for volume</small></span><button class="tog" data-opt="gestures"></button></div>
       <div class="opt" id="hotRow" hidden><span>Global shortcuts<small>Ctrl+Alt+Space, ← → tracks, ↑ ↓ volume</small></span><button class="tog" data-opt="hotkeys"></button></div>
@@ -877,7 +887,7 @@ const audio = $('#audio');
 let uiHidden = false; // set by the main process: true while the window is closed to the tray
 const isHidden = () => document.hidden || uiHidden;
 const ST_DEFAULT = { autoScroll: false, norm: false, normLevel: 'strong', scroll: 50, swapClicks: false, popupSec: 0, mode: 'tray', sortAlbums: 'name', sortTracks: 'track', pin: false, autoPlayer: true, pinMode: '', coverToggle: false, lyricsOpen: false, lyricsOnline: true, lyricsWords: true, artistPics: false,
-  resume: 'pos', coverStyle: 'auto', pulse: 'subtle', timeMode: 'total', gestures: true, hotkeys: false,
+  resume: 'pos', seekStyle: 'wave', coverStyle: 'auto', pulse: 'subtle', timeMode: 'total', gestures: true, hotkeys: false,
   mix: 'off', mixSec: 6, mixCurve: 'smooth', mixTrim: true, mixGapless: true, mixSkip: false, mixBpm: true, mixBass: true, mixSweep: false, scale: 100 };
 let coverImg = null, coverThemeActive = false, coverPals = null; // declared early: the theme code below may run before the player code
 let st = Object.assign({}, ST_DEFAULT);
@@ -999,34 +1009,42 @@ function coverPal(h, sat, light, pal, dominant, vivid) {
   const surface = mixRgb(bg, away, vivid ? 0.16 : text === WHITE ? 0.35 : 0.55);        // the boxes move away from the text
   const surface2 = mixRgb(bg, text, 0.13);                                             // controls (tracks, chips) stay visible
   const backs = [bg, surface];
+  let tint = null, glow = null; // the other tabs: boxes and a soft glow at the top take the colour of the cover
   const muted = readable(mixRgb(text, bg, 0.34), text, backs, 4.5);
   let acc = null, best = 0; // accent: the most colourful of the other colours
   for (const p of pal.slice(1)) { const [, ps, pl] = rgb2hsl(p.rgb[0], p.rgb[1], p.rgb[2]); const sc = ps * (1 - Math.abs(2 * pl - 1)) * (0.3 + p.n); if (ps > 0.3 && sc > best) { best = sc; acc = p.rgb; } }
   if (!acc) acc = dominant.s > 0.2 ? hsl2rgb(dominant.h, Math.min(1, dominant.s + 0.2), text === WHITE ? 0.68 : 0.32) : text; // one-colour cover: a tint of it; black and white: the text colour
   acc = readable(acc, text, backs, 3);
+  if (!vivid) {
+    tint = mixRgb(surface, acc, text === WHITE ? 0.13 : 0.1); glow = mixRgb(bg, acc, text === WHITE ? 0.24 : 0.2);
+    backs.push(tint, glow);
+    for (let k = 0; k <= 10; k++) { if (contrastRatio(text, glow) >= 7 && contrastRatio(text, tint) >= 7) break; tint = mixRgb(tint, away, 0.12); glow = mixRgb(glow, away, 0.12); backs[2] = tint; backs[3] = glow; }
+  }
+  const muted2 = readable(muted, text, backs, 4.5);
   const accText = readable(acc, text, backs, 4.5);
   const ink = contrastRatio(acc, BLACK) >= contrastRatio(acc, WHITE) ? BLACK : WHITE;
-  return { '--bg': rgbCss(bg), '--surface': rgbCss(surface), '--surface2': rgbCss(surface2), '--text': rgbCss(text), '--muted': rgbCss(muted), '--accent': rgbCss(acc), '--accent-ink': rgbCss(ink), '--accent-text': rgbCss(accText) };
+  return { '--bg': rgbCss(bg), '--surface': rgbCss(tint || surface), '--surface2': rgbCss(tint ? mixRgb(surface2, acc, 0.22) : surface2), '--text': rgbCss(text), '--muted': rgbCss(muted2), '--glow': rgbCss(glow || bg), '--accent': rgbCss(acc), '--accent-ink': rgbCss(ink), '--accent-text': rgbCss(accText) };
 }
 function coverTheme(im) {
   const pal = coverPalette(im); if (!pal || !pal.length) return null;
   const [h, s0, l0] = rgb2hsl(pal[0].rgb[0], pal[0].rgb[1], pal[0].rgb[2]), dom = { h, s: s0 };
   return {
     vivid: coverPal(h, Math.min(s0, 0.6), l0, pal, dom, true),                                   // Player
-    calm: coverPal(h, Math.min(s0, l0 > 0.7 ? 0.5 : 0.4), l0 > 0.7 ? 0.93 : 0.085, pal, dom, false) // Artists, Sound, MuTray: lots of small text
+    calm: coverPal(h, Math.min(s0, l0 > 0.7 ? 0.7 : 0.62), l0 > 0.7 ? 0.9 : 0.13, pal, dom, false) // Artists, Sound, MuTray: lots of small text
   };
 }
 function paintCover() {
   if (!coverPals) return;
   const root = document.documentElement.style, playing = document.querySelector('#v-play.on'), th = playing ? coverPals.vivid : coverPals.calm;
   for (const k of ctVars()) root.setProperty(k, th[k]);
+  root.setProperty('--glow', th['--glow']); document.documentElement.classList.toggle('tinted', !playing);
 }
 function refreshCoverTheme() {
   const root = document.documentElement.style;
   coverPals = document.documentElement.dataset.theme === 'cover' && coverImg ? coverTheme(coverImg) : null;
   coverThemeActive = !!coverPals;
   if (coverPals) paintCover();
-  else if (document.documentElement.dataset.theme !== 'cover' || !coverImg) ctVars().forEach((k) => root.removeProperty(k));
+  else if (document.documentElement.dataset.theme !== 'cover' || !coverImg) { ctVars().forEach((k) => root.removeProperty(k)); root.removeProperty('--glow'); document.documentElement.classList.remove('tinted'); }
   if (window.lyricsReady) setTimeout(sendLyrics, 500); // after the colour transition
 }
 
@@ -2807,7 +2825,7 @@ function setWave(file, buf) {
 }
 let waveFor = '';
 function drawWave() {
-  const t = queue[qi], v = t && waves.get(t.file), box = $('#wave');
+  const t = queue[qi], v = st.seekStyle !== 'line' && t && waves.get(t.file), box = $('#wave');
   $('#seekBox').classList.toggle('has-wave', !!v);
   if (!v) { box.textContent = ''; waveFor = ''; return; }
   if (waveFor !== t.file) { waveFor = t.file; box.innerHTML = v.map((h) => `<i style="height:${Math.round(h * 100)}%"></i>`).join(''); }
@@ -2821,7 +2839,7 @@ function squareOf(im) { const c = document.createElement('canvas'), m = Math.min
 let styleNow = '';
 function applyPlayerStyle() {
   document.documentElement.style.setProperty('--pk', st.pulse === 'off' ? 0 : st.pulse === 'strong' ? 2.4 : 1);
-  $('#stage').dataset.style = st.coverStyle; showDuration();
+  $('#stage').dataset.style = st.coverStyle; showDuration(); drawWave();
   if (styleNow !== st.coverStyle) { styleNow = st.coverStyle; if (coverImg) applyDisc(coverImg); else clearDisc(); }
   $('#stage').classList.toggle('gest', st.gestures);
 }
@@ -2832,7 +2850,16 @@ window.addEventListener('pointerup', (e) => {
   if (downX === null) return; const dx = e.clientX - downX, dy = e.clientY - downY; downX = null;
   if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && queue.length) { swiped = true; if (dx < 0) next(); else prev(); }
 });
-$('#stage').addEventListener('wheel', (e) => { if (!st.gestures || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return; e.preventDefault(); e.stopPropagation(); setVolume(volPos + (e.deltaY < 0 ? 0.04 : -0.04)); }, { passive: false });
+let tpX = 0, tpY = 0, tpAxis = '', tpLast = 0, tpDone = false; // one two-finger gesture = one direction
+$('#stage').addEventListener('wheel', (e) => {
+  if (!st.gestures || e.ctrlKey) return;
+  e.preventDefault(); e.stopPropagation(); // on the cover a sideways swipe is for the track, not for the tabs
+  const now = performance.now(); if (now - tpLast > 160) { tpX = tpY = 0; tpAxis = ''; tpDone = false; } tpLast = now;
+  tpX += e.deltaX; tpY += e.deltaY;
+  if (!tpAxis && Math.abs(tpX) + Math.abs(tpY) >= 12) tpAxis = Math.abs(tpX) > Math.abs(tpY) ? 'x' : 'y';
+  if (tpAxis === 'x') { if (!tpDone && Math.abs(tpX) > 45 && queue.length) { tpDone = true; if (tpX > 0) next(); else prev(); } }
+  else if (tpAxis === 'y' && e.deltaY) setVolume(volPos - Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 100) * 0.04); // a mouse notch = 4 %, a touchpad moves finely
+}, { passive: false });
 $('#stage').addEventListener('dragstart', (e) => e.preventDefault());
 // ---- volume is remembered
 try { const v = parseFloat(localStorage.getItem('volume')); if (v >= 0 && v <= 1) setVolume(v); } catch {}
