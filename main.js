@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, nativeImage, screen, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, Tray, nativeImage, screen, ipcMain, dialog, shell, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const mm = require('music-metadata');
@@ -262,9 +262,19 @@ ipcMain.handle('write-tags-batch', async (_e, files, changes, cover) => {
   if (tracks.length) writeLib(lib);
   return { tracks, errors };
 });
+// optional shortcuts that work even when MuTray is closed
+const HOTKEYS = { 'Control+Alt+Space': 'toggle', 'Control+Alt+Right': 'next', 'Control+Alt+Left': 'prev', 'Control+Alt+Up': 'up', 'Control+Alt+Down': 'down' };
+let hotkeysOn = false;
+function applyHotkeys() {
+  if (!!cfg.hotkeys === hotkeysOn) return; hotkeysOn = !!cfg.hotkeys;
+  if (!hotkeysOn) { globalShortcut.unregisterAll(); return; }
+  for (const [key, name] of Object.entries(HOTKEYS)) globalShortcut.register(key, () => { if (win && !win.isDestroyed()) win.webContents.send('hotkey', name); });
+}
+app.on('will-quit', () => globalShortcut.unregisterAll());
 ipcMain.on('settings', (_e, s) => {
   const prev = cfg.mode, prevPin = cfg.pin, prevScale = scale(); cfg = Object.assign(cfg, s); saveCfg();
   if (scale() !== prevScale) { popup.hideNow(); applyScale(); }
+  applyHotkeys();
   if (cfg.pin !== prevPin && win) win.setAlwaysOnTop(onTop());
   if (!cfg.popupSec) popup.hideNow();
   if (cfg.mode !== prev) applyMode();

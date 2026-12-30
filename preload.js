@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('api', {
   onProgress: (cb) => ipcRenderer.on('progress', (_e, n) => cb(n)),
   onVis: (cb) => ipcRenderer.on('vis', (_e, v, fresh) => cb(v, fresh)),
   onToggle: (cb) => ipcRenderer.on('toggle', () => cb()),
+  onHotkey: (cb) => ipcRenderer.on('hotkey', (_e, name) => cb(name)),
   state: (s) => ipcRenderer.send('state', s),
   showWindow: () => ipcRenderer.send('show-window'),
   showInFolder: (f) => ipcRenderer.send('show-in-folder', f),
