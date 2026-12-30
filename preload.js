@@ -1,6 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   getLibrary: () => ipcRenderer.invoke('get-library'),
+  addFolder: () => ipcRenderer.invoke('add-folder'),
+  removeFolder: (f) => ipcRenderer.invoke('remove-folder', f),
+  onLibrary: (cb) => ipcRenderer.on('library', (_e, lib) => cb(lib)),
   chooseFolder: () => ipcRenderer.invoke('choose-folder'),
   rescan: () => ipcRenderer.invoke('rescan'),
   cover: (f) => ipcRenderer.invoke('cover', f),

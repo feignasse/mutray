@@ -45,25 +45,63 @@ async function* walk(dir) {
     else if (EXT.has(path.extname(e.name).toLowerCase())) yield p;
   }
 }
-async function scan(folder) {
-  const tracks = [];
-  for await (const file of walk(folder)) {
-    let c = {};
-    try { c = (await mm.parseFile(file, { skipCovers: true, duration: false })).common; } catch {}
-    tracks.push({
-      file,
-      title: c.title || path.basename(file, path.extname(file)),
-      artist: c.albumartist || c.artist || 'Unknown artist',
-      album: c.album || 'Unknown album',
-      track: (c.track && c.track.no) || 0,
-      disc: (c.disk && c.disk.no) || 1,
-      year: c.year || 0
-    });
-    if (tracks.length % 25 === 0 && win) win.webContents.send('progress', tracks.length);
+const rootsOf = (lib) => (Array.isArray(lib.folders) ? lib.folders : lib.folder ? [lib.folder] : []);
+// Reads the music folders. Files that have not changed since the last scan are not read again (unless "full").
+async function scan(folders, { full = false, quiet = false } = {}) {
+  const before = new Map(full ? [] : readLib().tracks.map((t) => [t.file, t])), tracks = [], changed = [], seen = new Set();
+  for (const root of folders) {
+    for await (const file of walk(root)) {
+      if (seen.has(file)) continue; seen.add(file); // one folder may be inside another
+      let mtime = 0; try { mtime = Math.round((await fs.promises.stat(file)).mtimeMs); } catch { continue; }
+      const old = before.get(file);
+      if (old && old.mtime === mtime) { tracks.push(old); continue; }
+      let c = {}, dur = 0;
+      try {
+        const m = await mm.parseFile(file, { skipCovers: true, duration: false }); c = m.common; dur = m.format.duration || 0;
+        if (!dur) dur = (await mm.parseFile(file, { skipCovers: true, duration: true })).format.duration || 0;
+      } catch {}
+      tracks.push({
+        file, mtime,
+        title: c.title || path.basename(file, path.extname(file)),
+        artist: c.albumartist || c.artist || 'Unknown artist',
+        album: c.album || 'Unknown album',
+        track: (c.track && c.track.no) || 0,
+        disc: (c.disk && c.disk.no) || 1,
+        year: c.year || 0,
+        dur: Math.round(dur)
+      });
+      changed.push(file);
+      if (!quiet && changed.length % 25 === 0 && win) win.webContents.send('progress', tracks.length);
+    }
   }
-  const lib = { folder, tracks };
+  const lib = { folder: folders[0] || null, folders, tracks, v: 3 };
   writeLib(lib);
-  return lib;
+  return Object.assign({ changed, removed: [...before.keys()].filter((f) => !seen.has(f)).length }, lib);
+}
+let scanning = Promise.resolve();
+const queued = (job) => { const r = scanning.then(job, job); scanning = r.catch(() => {}); return r; }; // one scan at a time
+
+/* ---------- the music folders are watched: new, changed and deleted files show up by themselves ---------- */
+let watchers = [], watchTimer = null, watched = '';
+function refreshLibrary() {
+  return queued(async () => {
+    const roots = rootsOf(readLib());
+    if (!roots.length || !roots.every((f) => fs.existsSync(f))) return; // a drive that is unplugged must not empty the library
+    const lib = await scan(roots, { quiet: true });
+    if ((lib.changed.length || lib.removed) && win && !win.isDestroyed()) win.webContents.send('library', lib);
+  }).catch((e) => console.error('watch', e));
+}
+function watchFolders() {
+  const roots = cfg.watch === false ? [] : rootsOf(readLib()), key = roots.join('|');
+  if (key === watched) return; watched = key;
+  watchers.forEach((w) => w.close()); watchers = []; clearTimeout(watchTimer);
+  for (const root of roots) {
+    try {
+      const w = fs.watch(root, { recursive: true }, () => { clearTimeout(watchTimer); watchTimer = setTimeout(refreshLibrary, 3000); }); // wait until the copy is over
+      w.on('error', () => {}); watchers.push(w);
+    } catch (e) { console.error('watch', root, e.message); }
+  }
+  if (roots.length) refreshLibrary(); // what changed while it was not watching
 }
 
 /* ---------- fenêtre et icône de notification ---------- */
@@ -183,22 +221,29 @@ function createTray() {
 /* ---------- IPC ---------- */
 ipcMain.handle('get-library', () => {
   const l = readLib();
-  if (l.folder) return l;
+  if (rootsOf(l).length) {
+    if (l.v !== 3) setTimeout(refreshLibrary, 1500); // made by an older version: the durations are read once, in the background
+    return l;
+  }
   try { // first run after the rename: reuse the folder chosen in the old version
     const old = JSON.parse(fs.readFileSync(path.join(app.getPath('appData'), 'Music Tray', 'library.json'), 'utf8'));
-    if (old.folder) return scan(old.folder);
+    if (old.folder) return queued(() => scan([old.folder]));
   } catch {}
   return l;
 });
-ipcMain.handle('choose-folder', async () => {
+async function pickDirectory(title) {
   busy = true;
-  try {
-    const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'Choose your music folder' });
-    if (r.canceled || !r.filePaths[0]) return null;
-    return await scan(r.filePaths[0]);
-  } finally { busy = false; win.focus(); }
+  try { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title }); return r.canceled ? null : r.filePaths[0] || null; }
+  finally { busy = false; win.focus(); }
+}
+const rescanAs = async (folders, opts) => { const lib = await queued(() => scan(folders, opts)); watched = null; watchFolders(); return lib; };
+ipcMain.handle('choose-folder', async () => { const d = await pickDirectory('Choose your music folder'); return d ? rescanAs([d]) : null; });
+ipcMain.handle('add-folder', async () => {
+  const d = await pickDirectory('Add a music folder'); if (!d) return null;
+  const roots = rootsOf(readLib()); return rescanAs(roots.includes(d) ? roots : [...roots, d]);
 });
-ipcMain.handle('rescan', async () => { const { folder } = readLib(); return folder ? scan(folder) : null; });
+ipcMain.handle('remove-folder', async (_e, folder) => rescanAs(rootsOf(readLib()).filter((f) => f !== folder)));
+ipcMain.handle('rescan', async () => { const roots = rootsOf(readLib()); return roots.length ? rescanAs(roots, { full: true }) : null; });
 function toDataUrl(buf, fmt) {
   const img = nativeImage.createFromBuffer(buf);
   if (img.isEmpty()) return `data:${fmt};base64,${buf.toString('base64')}`;
@@ -253,7 +298,8 @@ ipcMain.handle('write-tags-batch', async (_e, files, changes, cover) => {
     try {
       const t = applyTags(file, changes || {}, cv);
       const nt = { file, title: t.title || path.basename(file, path.extname(file)), artist: t.albumArtist || t.artist || 'Unknown artist',
-        album: t.album || 'Unknown album', track: t.track || 0, disc: t.disc || 1, year: t.year || 0 }; // same shape as the scan
+        album: t.album || 'Unknown album', track: t.track || 0, disc: t.disc || 1, year: t.year || 0,
+        dur: (lib.tracks.find((x) => x.file === file) || {}).dur || 0 }; // same shape as the scan
       const i = lib.tracks.findIndex((x) => x.file === file); if (i >= 0) lib.tracks[i] = nt;
       tracks.push(nt);
     } catch (e) { errors.push(path.basename(file) + ': ' + e.message); }
@@ -274,7 +320,7 @@ app.on('will-quit', () => globalShortcut.unregisterAll());
 ipcMain.on('settings', (_e, s) => {
   const prev = cfg.mode, prevPin = cfg.pin, prevScale = scale(); cfg = Object.assign(cfg, s); saveCfg();
   if (scale() !== prevScale) { popup.hideNow(); applyScale(); }
-  applyHotkeys();
+  applyHotkeys(); watchFolders();
   if (cfg.pin !== prevPin && win) win.setAlwaysOnTop(onTop());
   if (!cfg.popupSec) popup.hideNow();
   if (cfg.mode !== prev) applyMode();
