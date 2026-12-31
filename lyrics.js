@@ -157,6 +157,8 @@ exports.attach = (mainWindow, scale) => {
 };
 exports.hide = () => { closing = true; if (win && !win.isDestroyed()) win.hide(); };
 exports.parseLrc = parseLrc;
+exports.show = () => { closing = false; refresh(); };
+exports.bounds = () => (win && !win.isDestroyed() && win.isVisible() ? win.getBounds() : null);
 exports.cleanTitle = cleanTitle; exports.firstArtist = firstArtist;
 
 ipcMain.handle('lyrics-get', (_e, q, online) => getLyrics(q || {}, online).catch(() => ({ status: 'none' })));

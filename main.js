@@ -136,12 +136,13 @@ function showWindow() {
   if (!win) return;
   if (inTaskbar()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); return; }
   if (shown) { win.focus(); return; }
-  base = place(); shown = true;
+  base = place(); shown = true; armed = false;
   win.setOpacity(0); put(base.dir * 14); win.show(); win.focus(); win.webContents.send('vis', true, true); // true, true = shown, reopened from the tray
   animate(120, (t) => { const e = ease(t); win.setOpacity(e); put(base.dir * 14 * (1 - e)); });
 }
 function closeWindow() {
   if (inTaskbar() || !shown) return; // in taskbar mode the window stays where it is
+  setAway(false, true); armed = false;
   shown = false; lastHide = Date.now(); lyrics.hide();
   animate(90, (t) => { const e = ease(t); win.setOpacity(1 - e); put(base.dir * 10 * e); }, () => { win.hide(); win.setOpacity(1); win.webContents.send('vis', false); });
 }
@@ -181,6 +182,68 @@ function applyScale() {
   win.setResizable(false);
 }
 
+/* ---------- the mouse leaves a window that stays open: tell the page, and (option) shrink to the cover only ---------- */
+let away = false, armed = false, hold = false, miniWin = null, miniReady = false, miniOn = false, miniSide = 0, miniCorner = null, miniCover = null, miniTimers = [];
+const inRect = (p, b) => p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
+const later = (ms, fn) => miniTimers.push(setTimeout(fn, ms));
+const stopTimers = () => { miniTimers.forEach(clearTimeout); miniTimers = []; };
+const miniRun = (code) => { if (miniWin && !miniWin.isDestroyed() && miniReady) miniWin.webContents.executeJavaScript(code).catch(() => {}); };
+function miniRect() { const b = win.getBounds(); return { x: miniCorner.right ? b.x + b.width - miniSide : b.x, y: miniCorner.bottom ? b.y + b.height - miniSide : b.y, width: miniSide, height: miniSide }; }
+function fade(from, to, ms) { const t0 = Date.now(); const step = () => { if (!win || win.isDestroyed()) return; const k = Math.min(1, (Date.now() - t0) / ms); win.setOpacity(from + (to - from) * k); if (k < 1) later(10, step); }; step(); }
+function makeMini() {
+  if (miniWin && !miniWin.isDestroyed()) return;
+  miniReady = false;
+  miniWin = new BrowserWindow({ width: W, height: H, show: false, frame: false, transparent: true, resizable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, fullscreenable: false,
+    webPreferences: { partition: 'mini', contextIsolation: true, spellcheck: false } });
+  miniWin.removeMenu();
+  miniWin.webContents.once('did-finish-load', () => { miniReady = true; if (miniOn) shrink(); });
+  miniWin.loadFile(path.join(__dirname, 'mini.html'));
+}
+function shrink() {
+  if (!miniReady || !miniOn) return;
+  const b = win.getBounds();
+  miniWin.setResizable(true); miniWin.setBounds(b); miniWin.showInactive();
+  miniRun(`shrink(${JSON.stringify({ cover: miniCover, corner: miniCorner, w: b.width, h: b.height, side: miniSide })})`);
+  fade(1, 0, 160); win.setIgnoreMouseEvents(true);
+  later(320, () => { miniWin.setBounds(miniRect()); miniWin.setResizable(false); }); // only the cover takes room on screen
+}
+function enterMini() {
+  if (miniOn) return;
+  const b = win.getBounds(), wa = screen.getDisplayMatching(b).workArea;
+  stopTimers(); miniOn = true;
+  miniCorner = { right: b.x + b.width / 2 >= wa.x + wa.width / 2, bottom: b.y + b.height / 2 >= wa.y + wa.height / 2 };
+  miniSide = Math.round(b.width / Math.max(1, Math.min(5, +cfg.miniSize || 2.5)));
+  lyrics.hide(); makeMini(); shrink();
+}
+function exitMini(instant) {
+  if (!miniOn) return;
+  stopTimers(); miniOn = false; win.setIgnoreMouseEvents(false);
+  const gone = () => { if (miniWin && !miniWin.isDestroyed()) miniWin.hide(); };
+  if (instant) { win.setOpacity(1); gone(); return; }
+  const b = win.getBounds();
+  if (miniWin && !miniWin.isDestroyed()) { miniWin.setResizable(true); miniWin.setBounds(b); }
+  miniRun(`grow(${JSON.stringify({ corner: miniCorner, w: b.width, h: b.height })})`);
+  later(90, () => fade(0, 1, 170));
+  later(300, () => { win.setOpacity(1); gone(); lyrics.show(); });
+}
+function setAway(v, instant) {
+  away = v; if (!win || win.isDestroyed()) return;
+  win.webContents.send('away', v);
+  if (v && cfg.miniCover) enterMini(); else if (!v) exitMini(instant);
+}
+function checkAway() {
+  if (!win || win.isDestroyed()) return;
+  const open = cfg.pin && !busy && (inTaskbar() ? win.isVisible() && !win.isMinimized() : shown);
+  if (!open) { armed = false; if (away || miniOn) setAway(false, true); return; }
+  const p = screen.getCursorScreenPoint(), l = !miniOn && lyrics.bounds();
+  let area = miniOn ? miniRect() : win.getBounds();
+  if (l) { const y = Math.min(l.y, area.y); area = { x: area.x, y, width: area.width, height: Math.max(l.y + l.height, area.y + area.height) - y }; } // the lyrics window belongs to it
+  if (inRect(p, area)) { armed = true; if (away) setAway(false); }
+  else if (armed && !hold && !away) setAway(true); // armed: the mouse has been over it, or it has lost the focus
+}
+ipcMain.on('hold', (_e, v) => { hold = !!v; });
+ipcMain.on('mini-cover', (_e, url) => { miniCover = typeof url === 'string' && url.startsWith('data:image/') ? url : null; if (miniOn) miniRun(`cover(${JSON.stringify(miniCover)})`); });
+
 function createWindow() {
   win = new BrowserWindow({
     width: W, height: H, useContentSize: true, show: false, frame: false, resizable: false, maximizable: false,
@@ -190,13 +253,15 @@ function createWindow() {
   });
   win.removeMenu();
   lyrics.attach(win, scale); // the lyrics window follows this one
+  setInterval(checkAway, 80);
+  win.on('closed', () => { if (miniWin && !miniWin.isDestroyed()) miniWin.destroy(); });
   win.webContents.once('did-finish-load', () => {
     win.webContents.setZoomFactor(W / 360);
     if (inTaskbar()) { shown = true; positionTaskbar(); win.show(); win.webContents.send('vis', true); }
     else win.webContents.send('vis', false); // starts hidden in the tray
   });
   win.loadFile('index.html');
-  win.on('blur', () => { if (!busy && !cfg.pin) closeWindow(); }); // pinned: the window stays open
+  win.on('blur', () => { if (!busy && !cfg.pin) closeWindow(); else if (cfg.pin) armed = true; }); // pinned: the window stays open
   win.on('close', (e) => {
     if (quitting) return;
     e.preventDefault();
@@ -320,7 +385,7 @@ app.on('will-quit', () => globalShortcut.unregisterAll());
 ipcMain.on('settings', (_e, s) => {
   const prev = cfg.mode, prevPin = cfg.pin, prevScale = scale(); cfg = Object.assign(cfg, s); saveCfg();
   if (scale() !== prevScale) { popup.hideNow(); applyScale(); }
-  applyHotkeys(); watchFolders();
+  applyHotkeys(); watchFolders(); if (!cfg.miniCover && miniOn) exitMini(true);
   if (cfg.pin !== prevPin && win) win.setAlwaysOnTop(onTop());
   if (!cfg.popupSec) popup.hideNow();
   if (cfg.mode !== prev) applyMode();

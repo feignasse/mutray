@@ -1,0 +1,16 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;user-select:none}
+#tile{position:absolute;display:grid;place-items:center;overflow:hidden;border-radius:10px;background:#2a2833 center/cover;color:#e8b04a;font:700 40px 'Segoe UI Symbol',sans-serif;opacity:0;box-shadow:0 3px 14px rgba(0,0,0,.35)}
+#tile.move{transition:width .28s cubic-bezier(.25,.85,.25,1),height .28s cubic-bezier(.25,.85,.25,1),opacity .18s ease}
+</style></head>
+<body><div id="tile">♫</div>
+<script>
+const t = document.getElementById('tile');
+const size = (w, h, o) => { t.style.width = w + 'px'; t.style.height = h + 'px'; t.style.opacity = o; t.style.fontSize = Math.max(14, Math.min(w, h) * .4) + 'px'; };
+function place(c) { for (const k of ['left', 'right', 'top', 'bottom']) t.style[k] = 'auto'; t.style[c.right ? 'right' : 'left'] = '0'; t.style[c.bottom ? 'bottom' : 'top'] = '0'; } // the corner nearest to the screen edge stays put
+window.cover = (url) => { t.style.backgroundImage = url ? 'url("' + url + '")' : ''; t.textContent = url ? '' : '♫'; };
+window.shrink = (d) => { window.cover(d.cover); place(d.corner); t.className = ''; size(d.w, d.h, 0); void t.offsetWidth; t.className = 'move'; size(d.side, d.side, 1); };
+window.grow = (d) => { place(d.corner); t.className = 'move'; size(d.w, d.h, 0); };
+</script></body></html>
