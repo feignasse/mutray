@@ -558,6 +558,10 @@ html.tinted .search,html.tinted .libbar .chip:not(.prim){background:color-mix(in
 html.tinted .catgo{border-color:color-mix(in srgb,var(--accent) 34%,transparent)}
 #setMenu[hidden]{display:none}
 #v-set[data-pin=off] .m-pin,#v-set[data-mini=off] .m-mini,#v-set[data-mini=on] .m-nomini{display:none}
+/* v24: the queue covers the picture only */
+.qpanel{right:auto;box-shadow:none}
+@keyframes qin{from{clip-path:circle(0 at 100% 100%);opacity:.4}to{clip-path:circle(150% at 100% 100%);opacity:1}}
+@keyframes qout{from{clip-path:circle(150% at 100% 100%);opacity:1}to{clip-path:circle(0 at 100% 100%);opacity:.3}}
 </style>
 </head>
 <body>
@@ -703,7 +707,6 @@ html.tinted .catgo{border-color:color-mix(in srgb,var(--accent) 34%,transparent)
 <div class="qpanel" id="qPanel" hidden>
   <div class="qhead"><button class="qtab on" data-q="next">Up next</button><button class="qtab" data-q="fav">Favorites</button><span></span><button class="chip" id="qClear" type="button">Clear</button></div>
   <ol id="qList"></ol>
-  <div class="qfoot" id="qFoot"><b id="qTitle"></b><button class="heart qbtn on" id="qClose" type="button" aria-label="Close the list" title="Close"><svg class="xi" viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.400 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z"/></svg></button></div>
 </div>
 <div class="ov" id="edit" hidden>
   <div class="card" role="dialog" aria-label="Edit tags">
@@ -2951,18 +2954,17 @@ function playUpcoming(pos) {
   load(k, true);
 }
 let qTimer = 0;
-function placeQueue() { // down to the bottom of the title row: the artist, the album and the controls stay visible
-  const v = $('#v-play').getBoundingClientRect(), r = $('.nowrow').getBoundingClientRect(), b = $('#qBtn').getBoundingClientRect(), p = $('#qPanel').style, f = $('#qFoot').style;
-  p.top = v.top + 'px'; p.height = (r.bottom - v.top) + 'px'; f.height = (r.height + 4) + 'px'; f.paddingLeft = r.left + 'px'; f.paddingRight = (innerWidth - b.right) + 'px';
+function placeQueue() { // exactly where the cover is
+  const r = $('#stage').getBoundingClientRect(), p = $('#qPanel').style;
+  p.left = r.left + 'px'; p.width = r.width + 'px'; p.top = r.top + 'px'; p.height = r.height + 'px';
 }
-function openQueue() { const q = $('#qPanel'); clearTimeout(qTimer); q.hidden = false; q.classList.remove('closing'); placeQueue(); $('#qTitle').textContent = $('#title').textContent; $('#qBtn').setAttribute('aria-expanded', 'true'); drawQueue(); }
+function openQueue() { const q = $('#qPanel'); clearTimeout(qTimer); q.hidden = false; q.classList.remove('closing'); placeQueue(); $('#qBtn').setAttribute('aria-expanded', 'true'); drawQueue(); }
 function closeQueue(instant) {
   const q = $('#qPanel'); $('#qBtn').setAttribute('aria-expanded', 'false'); if (q.hidden) return;
   if (instant) { clearTimeout(qTimer); q.hidden = true; q.classList.remove('closing'); return; }
   q.classList.add('closing'); qTimer = setTimeout(() => { q.hidden = true; q.classList.remove('closing'); }, 200);
 }
-$('#qBtn').addEventListener('click', (e) => { e.stopPropagation(); openQueue(); });
-$('#qClose').addEventListener('click', () => closeQueue());
+$('#qBtn').addEventListener('click', (e) => { e.stopPropagation(); if ($('#qPanel').hidden || $('#qPanel').classList.contains('closing')) openQueue(); else closeQueue(); });
 addEventListener('resize', () => { if (!$('#qPanel').hidden) placeQueue(); });
 $('#qClear').addEventListener('click', () => { if (qi < 0) return; if (shuffle && queue.length > 1) { queue = [queue[qi]]; qi = 0; shuffleOrder = null; shuffleQ = null; } else queue = queue.slice(0, qi + 1); MIX.prep = null; saveSession(true); drawQueue(); });
 $('#qPanel').addEventListener('click', (e) => {
@@ -3297,6 +3299,10 @@ function sendMiniCover() {
   const key = url ? url.length + url.slice(-40) : 'none'; if (key !== miniSent) { miniSent = key; window.api.miniCover(url); }
 }
 setInterval(sendMiniCover, 500);
+setInterval(() => { // the progress line of the mini cover
+  if (!window.api.miniBar || !st.miniCover) return;
+  window.api.miniBar(audio.duration > 0 ? { at: audio.currentTime / audio.duration, color: coverPals ? coverPals.vivid['--accent'] : getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() } : null);
+}, 400);
 
 /* ---------- atmosphere: looping ambient sounds, made here (no sound files) ---------- */
 const AMB = ['aOcean', 'aRain', 'aThunder', 'aWind', 'aForest', 'aNight', 'aStream', 'aFire'], ambPlaying = {};

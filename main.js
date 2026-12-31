@@ -183,7 +183,7 @@ function applyScale() {
 }
 
 /* ---------- the mouse leaves a window that stays open: tell the page, and (option) shrink to the cover only ---------- */
-let away = false, armed = false, hold = false, miniWin = null, miniReady = false, miniOn = false, miniSide = 0, miniCorner = null, miniCover = null, miniTimers = [];
+let away = false, armed = false, hold = false, miniWin = null, miniReady = false, miniOn = false, miniSide = 0, miniCorner = null, miniCover = null, miniBar = null, miniTimers = [];
 const inRect = (p, b) => p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
 const later = (ms, fn) => miniTimers.push(setTimeout(fn, ms));
 const stopTimers = () => { miniTimers.forEach(clearTimeout); miniTimers = []; };
@@ -196,16 +196,17 @@ function makeMini() {
   miniWin = new BrowserWindow({ width: W, height: H, show: false, frame: false, transparent: true, resizable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, fullscreenable: false,
     webPreferences: { partition: 'mini', contextIsolation: true, spellcheck: false } });
   miniWin.removeMenu();
+  miniWin.setIgnoreMouseEvents(true); // only a picture: the mouse is followed by checkAway()
   miniWin.webContents.once('did-finish-load', () => { miniReady = true; if (miniOn) shrink(); });
   miniWin.loadFile(path.join(__dirname, 'mini.html'));
 }
-function shrink() {
+function shrink() { // the small window keeps the full size: resizing a transparent window makes Windows flash its old picture
   if (!miniReady || !miniOn) return;
+  miniWin.setBounds(win.getBounds()); // it is still invisible here
+  miniRun(`bar(${JSON.stringify(miniBar)})`); miniWin.showInactive();
   const b = win.getBounds();
-  miniWin.setResizable(true); miniWin.setBounds(b); miniWin.showInactive();
   miniRun(`shrink(${JSON.stringify({ cover: miniCover, corner: miniCorner, w: b.width, h: b.height, side: miniSide })})`);
   fade(1, 0, 160); win.setIgnoreMouseEvents(true);
-  later(320, () => { miniWin.setBounds(miniRect()); miniWin.setResizable(false); }); // only the cover takes room on screen
 }
 function enterMini() {
   if (miniOn) return;
@@ -221,7 +222,6 @@ function exitMini(instant) {
   const gone = () => { if (miniWin && !miniWin.isDestroyed()) miniWin.hide(); };
   if (instant) { win.setOpacity(1); gone(); return; }
   const b = win.getBounds();
-  if (miniWin && !miniWin.isDestroyed()) { miniWin.setResizable(true); miniWin.setBounds(b); }
   miniRun(`grow(${JSON.stringify({ corner: miniCorner, w: b.width, h: b.height })})`);
   later(90, () => fade(0, 1, 170));
   later(300, () => { win.setOpacity(1); gone(); lyrics.show(); });
@@ -242,6 +242,7 @@ function checkAway() {
   else if (armed && !hold && !away) setAway(true); // armed: the mouse has been over it, or it has lost the focus
 }
 ipcMain.on('hold', (_e, v) => { hold = !!v; });
+ipcMain.on('mini-bar', (_e, v) => { miniBar = v && typeof v.at === 'number' ? { at: v.at, color: String(v.color || '') } : null; if (miniOn) miniRun(`bar(${JSON.stringify(miniBar)})`); });
 ipcMain.on('mini-cover', (_e, url) => { miniCover = typeof url === 'string' && url.startsWith('data:image/') ? url : null; if (miniOn) miniRun(`cover(${JSON.stringify(miniCover)})`); });
 
 function createWindow() {

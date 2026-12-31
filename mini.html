@@ -3,14 +3,19 @@
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;user-select:none}
 #tile{position:absolute;display:grid;place-items:center;overflow:hidden;border-radius:10px;background:#2a2833 center/cover;color:#e8b04a;font:700 40px 'Segoe UI Symbol',sans-serif;opacity:0;box-shadow:0 3px 14px rgba(0,0,0,.35)}
+#bar{position:absolute;left:0;right:0;bottom:0;height:max(3px,4%);background:rgba(0,0,0,.45)}
+#bar i{display:block;height:100%;width:0;background:#e8b04a;transition:width .45s linear}
+#bar[hidden]{display:none}
 #tile.move{transition:width .28s cubic-bezier(.25,.85,.25,1),height .28s cubic-bezier(.25,.85,.25,1),opacity .18s ease}
 </style></head>
-<body><div id="tile">♫</div>
+<body><div id="tile"><span id="note">♫</span><div id="bar" hidden><i></i></div></div>
 <script>
 const t = document.getElementById('tile');
 const size = (w, h, o) => { t.style.width = w + 'px'; t.style.height = h + 'px'; t.style.opacity = o; t.style.fontSize = Math.max(14, Math.min(w, h) * .4) + 'px'; };
 function place(c) { for (const k of ['left', 'right', 'top', 'bottom']) t.style[k] = 'auto'; t.style[c.right ? 'right' : 'left'] = '0'; t.style[c.bottom ? 'bottom' : 'top'] = '0'; } // the corner nearest to the screen edge stays put
-window.cover = (url) => { t.style.backgroundImage = url ? 'url("' + url + '")' : ''; t.textContent = url ? '' : '♫'; };
+window.cover = (url) => { t.style.backgroundImage = url ? 'url("' + url + '")' : ''; document.getElementById('note').hidden = !!url; };
+const track = document.getElementById('bar'), fill = track.firstElementChild;
+window.bar = (v) => { track.hidden = !v; if (!v) return; if (v.color) fill.style.background = v.color; fill.style.width = Math.max(0, Math.min(1, v.at)) * 100 + '%'; };
 window.shrink = (d) => { window.cover(d.cover); place(d.corner); t.className = ''; size(d.w, d.h, 0); void t.offsetWidth; t.className = 'move'; size(d.side, d.side, 1); };
 window.grow = (d) => { place(d.corner); t.className = 'move'; size(d.w, d.h, 0); };
 </script></body></html>
