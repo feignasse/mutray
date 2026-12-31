@@ -16,6 +16,7 @@ function place(c) { for (const k of ['left', 'right', 'top', 'bottom']) t.style[
 window.cover = (url) => { t.style.backgroundImage = url ? 'url("' + url + '")' : ''; document.getElementById('note').hidden = !!url; };
 const track = document.getElementById('bar'), fill = track.firstElementChild;
 window.bar = (v) => { track.hidden = !v; if (!v) return; if (v.color) fill.style.background = v.color; fill.style.width = Math.max(0, Math.min(1, v.at)) * 100 + '%'; };
+t.addEventListener('mousedown', () => { location.hash = 'click' + Date.now(); }); // back to MuTray (when leaving = losing the focus)
 window.shrink = (d) => { window.cover(d.cover); place(d.corner); t.className = ''; size(d.w, d.h, 0); void t.offsetWidth; t.className = 'move'; size(d.side, d.side, 1); };
 window.grow = (d) => { place(d.corner); t.className = 'move'; size(d.w, d.h, 0); };
 </script></body></html>

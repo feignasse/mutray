@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('api', {
   onAway: (cb) => ipcRenderer.on('away', (_e, v) => cb(v)),
   hold: (v) => ipcRenderer.send('hold', v),
   miniCover: (url) => ipcRenderer.send('mini-cover', url),
+  miniOk: (v) => ipcRenderer.send('mini-ok', v),
   miniBar: (v) => ipcRenderer.send('mini-bar', v),
   addFolder: () => ipcRenderer.invoke('add-folder'),
   removeFolder: (f) => ipcRenderer.invoke('remove-folder', f),
