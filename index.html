@@ -680,6 +680,7 @@ html.tinted .catgo{border-color:color-mix(in srgb,var(--accent) 34%,transparent)
       <p class="about m-nopin">These options apply when “Keep window on top” is set to Click or On (Window page).</p>
       <div class="opt m-pin"><span>You leave when<small>Focus: another app is clicked. Click MuTray or its cover to come back</small></span><div class="seg" data-seg="awayOn"><button data-v="mouse">Mouse leaves</button><button data-v="focus">Focus is lost</button></div></div>
       <div class="opt m-pin"><span>Shrink to the cover<small>From the Player tab, only the cover stays. On other tabs, nothing changes</small></span><button class="tog" data-opt="miniCover"></button></div>
+      <div class="opt m-pin"><span>Delay before leaving<small>So that a slip of the mouse does nothing</small></span><div class="ctl"><input type="range" id="leaveDelay" min="0" max="1000" step="50" aria-label="Delay before leaving"><output id="o-leaveDelay"></output></div></div>
       <div class="opt m-pin m-mini"><span>Cover size<small>Times smaller than the window</small></span><div class="ctl"><input type="range" id="miniSize" min="1" max="3" step="0.1" aria-label="Cover size"><output id="o-miniSize"></output></div></div>
       <div class="opt m-pin m-nomini"><span>Back to the Player<small>When you leave, show the Player tab</small></span><button class="tog" data-opt="backToPlayer"></button></div>
       <div class="sec" data-desc="Who made it"><span>About MuTray</span></div>
@@ -1065,7 +1066,7 @@ const isHidden = () => document.hidden || uiHidden;
 const ST_DEFAULT = { autoScroll: false, norm: false, normLevel: 'strong', scroll: 50, swapClicks: false, popupSec: 0, mode: 'tray', sortAlbums: 'name', sortTracks: 'track', pin: false, autoPlayer: true, pinMode: '', coverToggle: false, lyricsOpen: false, lyricsOnline: true, lyricsWords: true, artistPics: false,
   durations: true, density: 'comfortable', ignoreThe: false, watch: true,
   resume: 'pos', seekStyle: 'wave', coverStyle: 'auto', pulse: 'subtle', timeMode: 'total', gestures: true, hotkeys: false,
-  textAlign: 'left', miniCover: false, miniSize: 2, awayOn: 'mouse', backToPlayer: true, albumCount: true,
+  textAlign: 'left', miniCover: false, miniSize: 2, awayOn: 'mouse', leaveDelay: 0, backToPlayer: true, albumCount: true,
   mixSections: true, mix: 'off', mixSec: 6, mixCurve: 'smooth', mixTrim: true, mixGapless: true, mixSkip: false, mixBpm: true, mixBass: true, mixSweep: false, scale: 100 };
 let coverImg = null, coverThemeActive = false, coverPals = null; // declared early: the theme code below may run before the player code
 let st = Object.assign({}, ST_DEFAULT);
@@ -2622,7 +2623,7 @@ window.addEventListener('blur', hideCtx);
 $('#list').addEventListener('scroll', hideCtx);
 
 /* ---------- settings ---------- */
-const sendCfg = () => window.api.settings({ swapClicks: st.swapClicks, popupSec: st.popupSec, mode: st.mode, pin: st.pin, pinMode: st.pinMode, scale: st.scale, hotkeys: st.hotkeys, watch: st.watch, miniCover: st.miniCover, miniSize: st.miniSize, awayOn: st.awayOn });
+const sendCfg = () => window.api.settings({ swapClicks: st.swapClicks, popupSec: st.popupSec, mode: st.mode, pin: st.pin, pinMode: st.pinMode, scale: st.scale, hotkeys: st.hotkeys, watch: st.watch, miniCover: st.miniCover, miniSize: st.miniSize, awayOn: st.awayOn, leaveDelay: st.leaveDelay });
 function applyModeUi() { // taskbar mode: a normal window, so it gets its own small title bar
   document.body.classList.toggle('taskbar', st.mode === 'taskbar');
   $('#swapRow').style.opacity = st.mode === 'taskbar' ? 0.4 : 1;
@@ -2631,7 +2632,7 @@ $('#tbMin').onclick = () => window.api.minimize();
 $('#tbPin').onclick = () => { st.pin = !st.pin; st.pinMode = st.pin ? 'click' : 'off'; saveSt(); syncSettings(); sendCfg(); };
 $('#tbClose').onclick = () => window.api.quit();
 function syncSettings() {
-  $('#v-play').dataset.align = st.textAlign; $('#miniSize').value = st.miniSize; $('#o-miniSize').textContent = st.miniSize.toFixed(1) + '×';
+  $('#v-play').dataset.align = st.textAlign; $('#leaveDelay').value = st.leaveDelay; $('#o-leaveDelay').textContent = st.leaveDelay ? (st.leaveDelay / 1000).toFixed(2) + ' s' : 'None'; $('#miniSize').value = st.miniSize; $('#o-miniSize').textContent = st.miniSize.toFixed(1) + '×';
   $('#v-set').dataset.pin = st.pinMode === 'off' ? 'off' : 'on'; $('#v-set').dataset.mini = st.miniCover ? 'on' : 'off';
   $('#addRow').hidden = $('#watchRow').hidden = !window.api.addFolder;
   $('#list').classList.toggle('compact', st.density === 'compact'); $('#results').classList.toggle('compact', st.density === 'compact');
@@ -3306,6 +3307,14 @@ if (window.api.onAway) window.api.onAway((away) => {
   if (!away || st.miniCover || !st.backToPlayer || !$('#edit').hidden) return;
   if (!$('#v-play').classList.contains('on')) tab('play'); else closeOverlays();
 });
+$('#leaveDelay').addEventListener('input', (e) => { st.leaveDelay = +e.target.value; $('#o-leaveDelay').textContent = st.leaveDelay ? (st.leaveDelay / 1000).toFixed(2) + ' s' : 'None'; });
+$('#leaveDelay').addEventListener('change', () => { saveSt(); sendCfg(); });
+// asked by the main process before it takes its picture of the window for the shrinking animation
+window.miniInfo = (leavingNow) => {
+  if (leavingNow) { closeQueue(true); hideCtx(); $('#toast').hidden = true; }
+  const r = $('#stage').getBoundingClientRect();
+  return { x: r.left, y: r.top, w: r.width, h: r.height, bg: getComputedStyle(document.body).backgroundColor };
+};
 // the cover for the mini window
 let miniSent = '';
 function sendMiniCover() {
