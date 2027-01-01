@@ -16,8 +16,12 @@ canvas#crop{width:100%;height:100%;object-fit:cover}
 #bar{position:absolute;left:0;right:0;bottom:0;height:max(3px,4%);background:rgba(0,0,0,.45);opacity:0}
 #bar i{display:block;height:100%;width:0;background:#e8b04a;transition:width .45s linear}
 #bar[hidden],#ring[hidden]{display:none}
-/* a record: round, keeps turning, the progress runs around its edge */
-#ring{position:absolute;inset:0;border-radius:50%;opacity:0;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - max(3px,8%)),#000 calc(100% - max(3px,8%) + 1px))}
+/* a record: round, keeps turning, the progress runs exactly along its edge */
+#ring{position:absolute;inset:0;opacity:0;pointer-events:none}
+#ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+#ring circle{fill:none;stroke-width:6}
+#ring .t{stroke:rgba(0,0,0,.45)}
+body:not(.disc) #ring{display:none}   /* a square cover has its line at the bottom only */
 .disc #tile{background:transparent}
 .disc #real{border-radius:50%}
 .disc #crop,.disc #bar{display:none}
@@ -34,7 +38,7 @@ canvas#crop{width:100%;height:100%;object-fit:cover}
 .back #crop{transition:opacity .15s linear .1s}
 .back #bar,.back #ring{transition:opacity .08s linear}
 </style></head>
-<body><canvas id="card"></canvas><div id="veil"></div><div id="tile"><div id="spin"><div id="real">♫</div><canvas id="crop"></canvas></div><div id="bar" hidden><i></i></div><div id="ring" hidden></div></div>
+<body><canvas id="card"></canvas><div id="veil"></div><div id="tile"><div id="spin"><div id="real">♫</div><canvas id="crop"></canvas></div><div id="bar" hidden><i></i></div><div id="ring" hidden><svg viewBox="0 0 100 100"><circle class="t" cx="50" cy="50" r="47"/><circle id="arc" cx="50" cy="50" r="47" pathLength="100" stroke-dasharray="0 100"/></svg></div></div>
 <script>
 const $ = (id) => document.getElementById(id);
 const card = $('card'), veil = $('veil'), tile = $('tile'), real = $('real'), crop = $('crop'), track = $('bar'), fill = track.firstElementChild;
@@ -48,7 +52,9 @@ function setSpin(s) { // same angle and speed as the record in MuTray
 window.phase = () => (D && D.disc && turn.currentTime !== null ? turn.currentTime % 5000 : null);
 function shape(disc) { D.disc = disc; document.body.classList.toggle('disc', disc); }
 const box = (e, x, y, w, h) => Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
-const corner = () => ({ x: D.corner.right ? D.w - D.side : 0, y: D.corner.bottom ? D.h - D.side : 0 });
+// the size really available (Windows may round it down by a pixel or two with display scaling), and for a record a little air for its shadow
+const room = () => ({ w: Math.min(D.w, innerWidth || D.w), h: Math.min(D.h, innerHeight || D.h), pad: D.disc ? 6 : 0 });
+const corner = () => { const r = room(); return { x: D.corner.right ? r.w - D.side - r.pad : r.pad, y: D.corner.bottom ? r.h - D.side - r.pad : r.pad }; };
 function full() { // exactly what MuTray shows
   card.style.clipPath = veil.style.clipPath = 'inset(0px 0px 0px 0px round 0px)'; veil.style.opacity = 0; crop.style.opacity = 1; track.style.opacity = ring.style.opacity = 0;
   box(tile, D.stage.x, D.stage.y, D.stage.w, D.stage.h); tile.style.borderRadius = D.disc ? '50%' : '0px'; tile.style.boxShadow = D.disc ? '0 4px 16px rgba(0,0,0,.45)' : '0 0 0 rgba(0,0,0,0)';
@@ -64,6 +70,7 @@ async function picture() { // the picture of MuTray, and the part of it where th
   const im = new Image(); im.src = D.shot;
   try { await im.decode(); } catch { return; }
   const k = im.width / D.w;
+  crop.style.visibility = 'visible';
   card.width = im.width; card.height = im.height; card.getContext('2d').drawImage(im, 0, 0);
   crop.width = Math.max(1, Math.round(D.stage.w * k)); crop.height = Math.max(1, Math.round(D.stage.h * k));
   crop.getContext('2d').drawImage(im, D.stage.x * k, D.stage.y * k, D.stage.w * k, D.stage.h * k, 0, 0, crop.width, crop.height);
@@ -77,7 +84,7 @@ window.cover = (url, disc) => {
 window.bar = (v) => {
   track.hidden = ring.hidden = !v; if (!v) return;
   const at = Math.max(0, Math.min(1, v.at)) * 100, color = v.color || '#e8b04a';
-  fill.style.background = color; fill.style.width = at + '%'; ring.style.background = `conic-gradient(${color} ${at}%, rgba(0,0,0,.45) 0)`;
+  fill.style.background = color; fill.style.width = at + '%'; $('arc').style.stroke = color; $('arc').setAttribute('stroke-dasharray', at + ' 100');
   if (D && D.disc && turn.playState !== 'idle' && typeof v.playing === 'boolean') { if (v.playing) turn.play(); else turn.pause(); }
 };
 window.prepare = async (d) => {
@@ -89,6 +96,7 @@ const phaseOf = (name) => { document.body.classList.remove('out', 'back'); docum
 window.shrink = () => { if (!D) return; phaseOf('out'); void tile.offsetWidth; small(); };
 window.grow = async (d) => {
   if (!D) return;
+  if (d && d.stale) { card.getContext('2d').clearRect(0, 0, card.width, card.height); crop.style.visibility = 'hidden'; }
   if (d) { const spinning = !!d.spin; Object.assign(D, d); if (spinning !== D.disc) { shape(spinning); setSpin(d.spin); } await picture(); }
   phaseOf('back'); void tile.offsetWidth; full();
 };

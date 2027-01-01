@@ -188,7 +188,22 @@ const inRect = (p, b) => p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y 
 const later = (ms, fn) => miniTimers.push(setTimeout(fn, ms));
 const stopTimers = () => { miniTimers.forEach(clearTimeout); miniTimers = []; };
 const miniRun = (code) => { if (miniWin && !miniWin.isDestroyed() && miniReady) miniWin.webContents.executeJavaScript(code).catch(() => {}); };
-function miniRect() { const b = win.getBounds(); return { x: miniCorner.right ? b.x + b.width - miniSide : b.x, y: miniCorner.bottom ? b.y + b.height - miniSide : b.y, width: miniSide, height: miniSide }; }
+/* While the small cover is shown, MuTray is moved off the screen. Making it transparent instead (opacity + click-through)
+   could leave it invisible for a while on Windows when coming back. */
+let home = null, entrySnap = null, entryCover = null;
+const homeBounds = () => home || win.getBounds();
+function park() {
+  if (home) return; home = win.getBounds();
+  const left = Math.min(...screen.getAllDisplays().map((d) => d.bounds.x));
+  win.setBounds({ x: left - home.width - 400, y: home.y, width: home.width, height: home.height });
+}
+function unpark() { if (!home) return; const b = home; home = null; if (win && !win.isDestroyed()) win.setBounds(b); }
+function looksBlank(im) { // a picture taken before the page was drawn again: the lower part is one flat colour
+  const b = im.toBitmap(), seen = new Set();
+  for (let i = Math.floor(b.length / 4 * 0.66) * 4; i < b.length && seen.size < 4; i += 4 * 97) seen.add((b[i] >> 4) | ((b[i + 1] >> 4) << 4) | ((b[i + 2] >> 4) << 8));
+  return seen.size < 4;
+}
+function miniRect() { const b = homeBounds(); return { x: miniCorner.right ? b.x + b.width - miniSide : b.x, y: miniCorner.bottom ? b.y + b.height - miniSide : b.y, width: miniSide, height: miniSide }; }
 function makeMini() {
   if (miniWin && !miniWin.isDestroyed()) return;
   miniReady = false;
@@ -201,11 +216,11 @@ function makeMini() {
 }
 // what MuTray shows right now: a picture of it, and where the cover is
 async function snapshot(prepareIt) {
-  const z = win.webContents.getZoomFactor(), b = win.getBounds();
+  const z = win.webContents.getZoomFactor(), b = homeBounds();
   const info = await win.webContents.executeJavaScript(`window.miniInfo ? miniInfo(${!!prepareIt}) : null`).catch(() => null);
   if (!info) return null;
   let shot = null;
-  try { const im = await win.webContents.capturePage(); if (!im.isEmpty()) shot = 'data:image/jpeg;base64,' + im.toJPEG(94).toString('base64'); } catch {}
+  try { const im = await win.webContents.capturePage(); if (!im.isEmpty() && !looksBlank(im)) shot = 'data:image/jpeg;base64,' + im.toJPEG(94).toString('base64'); } catch {}
   return { shot, w: b.width, h: b.height, bg: info.bg, stageBg: info.stageBg, spin: info.spin, stage: { x: info.x * z, y: info.y * z, w: info.w * z, h: info.h * z } };
 }
 async function shrink() { // the small window keeps the full size: resizing a transparent window makes Windows flash its old picture
@@ -214,38 +229,41 @@ async function shrink() { // the small window keeps the full size: resizing a tr
   if (!miniWin.isVisible()) { // starting from the full window (otherwise: turn round in the middle of the way back)
     const snap = await snapshot(true); if (stale()) return;
     if (!snap) { miniOn = false; lyrics.show(); return; }
-    miniWin.setBounds(win.getBounds());
+    miniWin.setBounds(homeBounds());
+    entrySnap = snap; entryCover = miniCover;
     miniRun(`bar(${JSON.stringify(miniBar)})`);
     const animate = cfg.miniAnim !== false;
     await miniWin.webContents.executeJavaScript(`prepare(${JSON.stringify(Object.assign(snap, { cover: miniCover, corner: miniCorner, side: miniSide, animate }))})`).catch(() => {});
     if (stale()) return;
     miniWin.showInactive(); // on top, and identical to MuTray
-    later(50, () => { if (stale()) return; win.setOpacity(0); win.setIgnoreMouseEvents(true); if (animate) miniRun('shrink()'); });
-  } else { win.setOpacity(0); win.setIgnoreMouseEvents(true); miniRun('shrink()'); }
+    later(50, () => { if (stale()) return; park(); if (animate) miniRun('shrink()'); });
+  } else { park(); miniRun('shrink()'); }
 }
 function enterMini() {
   if (miniOn) return;
-  const b = win.getBounds(), wa = screen.getDisplayMatching(b).workArea;
+  const b = homeBounds(), wa = screen.getDisplayMatching(b).workArea;
   stopTimers(); miniOn = true;
   miniCorner = { right: b.x + b.width / 2 >= wa.x + wa.width / 2, bottom: b.y + b.height / 2 >= wa.y + wa.height / 2 };
   miniSide = Math.round(b.width / Math.max(1, Math.min(3, +cfg.miniSize || 2)));
   lyrics.hide(); makeMini(); shrink();
 }
 async function exitMini(instant) {
-  if (!miniOn) return;
-  stopTimers(); miniOn = false; const my = ++miniRunId; win.setIgnoreMouseEvents(false);
+  if (!miniOn) { if (instant && home) { stopTimers(); miniRunId++; unpark(); if (miniWin && !miniWin.isDestroyed()) miniWin.hide(); } return; }
+  stopTimers(); miniOn = false; const my = ++miniRunId;
   const gone = () => { if (miniWin && !miniWin.isDestroyed()) miniWin.hide(); };
-  if (instant || !miniWin || miniWin.isDestroyed() || !miniWin.isVisible()) { win.setOpacity(1); gone(); if (!instant) lyrics.show(); return; }
+  if (instant || !miniWin || miniWin.isDestroyed() || !miniWin.isVisible()) { unpark(); gone(); if (!instant) lyrics.show(); return; }
   const syncRecord = async () => { // MuTray's record takes the angle of the small one
     const at = await miniWin.webContents.executeJavaScript('phase()').catch(() => null);
     if (at !== null && win && !win.isDestroyed()) await win.webContents.executeJavaScript(`window.syncSpin && syncSpin(${+at})`).catch(() => {});
   };
-  const swap = async () => { await syncRecord(); if (my !== miniRunId) return; win.setOpacity(1); later(50, () => { gone(); lyrics.show(); }); }; // when both look the same
+  const swap = async () => { await syncRecord(); if (my !== miniRunId) return; unpark(); later(80, () => { gone(); lyrics.show(); }); }; // MuTray comes back under the identical picture
   if (cfg.miniAnim === false) { later(0, swap); return; }
   const snap = await snapshot(false); // up to date: the track may have changed
   if (my !== miniRunId || !win || win.isDestroyed()) return;
-  miniRun(`grow(${JSON.stringify(snap ? { shot: snap.shot, stage: snap.stage, bg: snap.bg, stageBg: snap.stageBg, spin: snap.spin } : null)})`);
-  later(snap && snap.shot ? 320 : 270, swap);
+  // no usable new picture: the one taken when leaving is used again (without its cover if the track has changed since)
+  const pic = snap && snap.shot ? snap : Object.assign({}, entrySnap, snap ? { spin: snap.spin } : null, entryCover === miniCover ? null : { shot: null, stale: true });
+  miniRun(`grow(${JSON.stringify(pic.stage ? { shot: pic.shot, stale: !!pic.stale, stage: pic.stage, bg: pic.bg, stageBg: pic.stageBg, spin: pic.spin } : null)})`);
+  later(320, swap);
 }
 function setAway(v, instant) {
   away = v; if (!win || win.isDestroyed()) return;
@@ -262,7 +280,7 @@ function checkAway() {
   if (!open) { armed = false; if (away || miniOn) setAway(false, true); return; }
   if (cfg.miniCover) makeMini(); // ready before it is needed
   const p = screen.getCursorScreenPoint(), l = !miniOn && lyrics.bounds();
-  let area = miniOn ? miniRect() : win.getBounds();
+  let area = miniOn ? miniRect() : homeBounds();
   if (cfg.awayOn === 'focus') { // leaving = another application gets the keyboard; back = the keyboard returns, or the mouse comes over MuTray
     if (!lostFocus) { leftAt = 0; if (away) setAway(false); return; }
     const over = inRect(p, miniOn ? miniRect() : area);
@@ -306,7 +324,7 @@ function createWindow() {
   });
   win.on('minimize', () => { if (inTaskbar()) { shown = false; win.webContents.send('vis', false); } }); // minimized = hidden (pop-ups work)
   win.on('restore', () => { if (inTaskbar()) { shown = true; win.webContents.send('vis', true); } });
-  win.on('moved', () => { if (inTaskbar() && !win.isMinimized()) { const [x, y] = win.getPosition(); cfg.pos = { x, y }; saveCfg(); } });
+  win.on('moved', () => { if (!home && inTaskbar() && !win.isMinimized()) { const [x, y] = win.getPosition(); cfg.pos = { x, y }; saveCfg(); } });
 }
 
 function trayWindow() { if (shown) closeWindow(); else if (Date.now() - lastHide > 300) showWindow(); }
