@@ -183,7 +183,7 @@ function applyScale() {
 }
 
 /* ---------- the mouse leaves a window that stays open: tell the page, and (option) shrink to the cover only ---------- */
-let away = false, armed = false, hold = false, lostFocus = false, miniOk = false, miniWin = null, miniReady = false, miniOn = false, miniSide = 0, miniCorner = null, miniCover = null, miniBar = null, miniTimers = [], miniRunId = 0, leftAt = 0;
+let away = false, armed = false, hold = false, lostFocus = false, outSeen = false, miniDisc = false, miniOk = false, miniWin = null, miniReady = false, miniOn = false, miniSide = 0, miniCorner = null, miniCover = null, miniBar = null, miniTimers = [], miniRunId = 0, leftAt = 0;
 const inRect = (p, b) => p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
 const later = (ms, fn) => miniTimers.push(setTimeout(fn, ms));
 const stopTimers = () => { miniTimers.forEach(clearTimeout); miniTimers = []; };
@@ -196,7 +196,6 @@ function makeMini() {
     webPreferences: { partition: 'mini', contextIsolation: true, spellcheck: false, backgroundThrottling: false } }); // its timers must run while hidden
   miniWin.removeMenu();
   miniWin.setIgnoreMouseEvents(true); // only a picture: the mouse is followed by checkAway()
-  miniWin.webContents.on('did-navigate-in-page', () => { if (!miniOn) return; lostFocus = false; setAway(false); win.moveTop(); win.focus(); }); // the cover was clicked
   miniWin.webContents.once('did-finish-load', () => { miniReady = true; if (miniOn) shrink(); });
   miniWin.loadFile(path.join(__dirname, 'mini.html'));
 }
@@ -207,7 +206,7 @@ async function snapshot(prepareIt) {
   if (!info) return null;
   let shot = null;
   try { const im = await win.webContents.capturePage(); if (!im.isEmpty()) shot = 'data:image/jpeg;base64,' + im.toJPEG(94).toString('base64'); } catch {}
-  return { shot, w: b.width, h: b.height, bg: info.bg, stage: { x: info.x * z, y: info.y * z, w: info.w * z, h: info.h * z } };
+  return { shot, w: b.width, h: b.height, bg: info.bg, stageBg: info.stageBg, spin: info.spin, stage: { x: info.x * z, y: info.y * z, w: info.w * z, h: info.h * z } };
 }
 async function shrink() { // the small window keeps the full size: resizing a transparent window makes Windows flash its old picture
   if (!miniReady || !miniOn) return;
@@ -217,10 +216,11 @@ async function shrink() { // the small window keeps the full size: resizing a tr
     if (!snap) { miniOn = false; lyrics.show(); return; }
     miniWin.setBounds(win.getBounds());
     miniRun(`bar(${JSON.stringify(miniBar)})`);
-    await miniWin.webContents.executeJavaScript(`prepare(${JSON.stringify(Object.assign(snap, { cover: miniCover, corner: miniCorner, side: miniSide }))})`).catch(() => {});
+    const animate = cfg.miniAnim !== false;
+    await miniWin.webContents.executeJavaScript(`prepare(${JSON.stringify(Object.assign(snap, { cover: miniCover, corner: miniCorner, side: miniSide, animate }))})`).catch(() => {});
     if (stale()) return;
     miniWin.showInactive(); // on top, and identical to MuTray
-    later(50, () => { if (stale()) return; win.setOpacity(0); win.setIgnoreMouseEvents(true); miniRun('shrink()'); });
+    later(50, () => { if (stale()) return; win.setOpacity(0); win.setIgnoreMouseEvents(true); if (animate) miniRun('shrink()'); });
   } else { win.setOpacity(0); win.setIgnoreMouseEvents(true); miniRun('shrink()'); }
 }
 function enterMini() {
@@ -236,10 +236,16 @@ async function exitMini(instant) {
   stopTimers(); miniOn = false; const my = ++miniRunId; win.setIgnoreMouseEvents(false);
   const gone = () => { if (miniWin && !miniWin.isDestroyed()) miniWin.hide(); };
   if (instant || !miniWin || miniWin.isDestroyed() || !miniWin.isVisible()) { win.setOpacity(1); gone(); if (!instant) lyrics.show(); return; }
+  const syncRecord = async () => { // MuTray's record takes the angle of the small one
+    const at = await miniWin.webContents.executeJavaScript('phase()').catch(() => null);
+    if (at !== null && win && !win.isDestroyed()) await win.webContents.executeJavaScript(`window.syncSpin && syncSpin(${+at})`).catch(() => {});
+  };
+  const swap = async () => { await syncRecord(); if (my !== miniRunId) return; win.setOpacity(1); later(50, () => { gone(); lyrics.show(); }); }; // when both look the same
+  if (cfg.miniAnim === false) { later(0, swap); return; }
   const snap = await snapshot(false); // up to date: the track may have changed
   if (my !== miniRunId || !win || win.isDestroyed()) return;
-  miniRun(`grow(${JSON.stringify(snap ? { shot: snap.shot, stage: snap.stage, bg: snap.bg } : null)})`);
-  later(snap && snap.shot ? 320 : 270, () => { win.setOpacity(1); later(50, () => { gone(); lyrics.show(); }); }); // swap when both look the same
+  miniRun(`grow(${JSON.stringify(snap ? { shot: snap.shot, stage: snap.stage, bg: snap.bg, stageBg: snap.stageBg, spin: snap.spin } : null)})`);
+  later(snap && snap.shot ? 320 : 270, swap);
 }
 function setAway(v, instant) {
   away = v; if (!win || win.isDestroyed()) return;
@@ -257,21 +263,22 @@ function checkAway() {
   if (cfg.miniCover) makeMini(); // ready before it is needed
   const p = screen.getCursorScreenPoint(), l = !miniOn && lyrics.bounds();
   let area = miniOn ? miniRect() : win.getBounds();
-  if (cfg.awayOn === 'focus') { // leaving = another application gets the keyboard; back = a click on MuTray (or on its cover)
-    if (miniOn && miniWin && !miniWin.isDestroyed()) miniWin.setIgnoreMouseEvents(!inRect(p, miniRect()));
-    if (!lostFocus) { leftAt = 0; if (away) setAway(false); } else if (!hold && !away) leaving();
+  if (cfg.awayOn === 'focus') { // leaving = another application gets the keyboard; back = the keyboard returns, or the mouse comes over MuTray
+    if (!lostFocus) { leftAt = 0; if (away) setAway(false); return; }
+    const over = inRect(p, miniOn ? miniRect() : area);
+    if (!over) outSeen = true; // a mouse that was already there when the focus went does not count
+    if (over && outSeen) { leftAt = 0; if (away) setAway(false); } else if (!hold && !away) leaving();
     return;
   }
-  if (miniOn && miniWin && !miniWin.isDestroyed()) miniWin.setIgnoreMouseEvents(true);
   if (l) { const y = Math.min(l.y, area.y); area = { x: area.x, y, width: area.width, height: Math.max(l.y + l.height, area.y + area.height) - y }; } // the lyrics window belongs to it
   if (inRect(p, area)) { armed = true; leftAt = 0; if (away) setAway(false); }
   else if (armed && !hold && !away) leaving(); // armed: the mouse has been over it, or it has lost the focus
   else leftAt = 0;
 }
 ipcMain.on('hold', (_e, v) => { hold = !!v; });
-ipcMain.on('mini-bar', (_e, v) => { miniBar = v && typeof v.at === 'number' ? { at: v.at, color: String(v.color || '') } : null; if (miniOn) miniRun(`bar(${JSON.stringify(miniBar)})`); });
+ipcMain.on('mini-bar', (_e, v) => { miniBar = v && typeof v.at === 'number' ? { at: v.at, color: String(v.color || ''), playing: !!v.playing } : null; if (miniOn) miniRun(`bar(${JSON.stringify(miniBar)})`); });
 ipcMain.on('mini-ok', (_e, v) => { miniOk = !!v; });
-ipcMain.on('mini-cover', (_e, url) => { miniCover = typeof url === 'string' && url.startsWith('data:image/') ? url : null; if (miniOn) miniRun(`cover(${JSON.stringify(miniCover)})`); });
+ipcMain.on('mini-cover', (_e, url, disc) => { miniCover = typeof url === 'string' && url.startsWith('data:image/') ? url : null; miniDisc = !!disc; if (miniOn) miniRun(`cover(${JSON.stringify(miniCover)}, ${miniDisc})`); });
 
 function createWindow() {
   win = new BrowserWindow({
@@ -290,7 +297,7 @@ function createWindow() {
     else win.webContents.send('vis', false); // starts hidden in the tray
   });
   win.loadFile('index.html');
-  win.on('blur', () => { if (!busy && !cfg.pin) closeWindow(); else if (cfg.pin) { armed = true; lostFocus = !busy; } });
+  win.on('blur', () => { if (!busy && !cfg.pin) closeWindow(); else if (cfg.pin) { armed = true; lostFocus = !busy; outSeen = false; } });
   win.on('focus', () => { lostFocus = false; }); // pinned: the window stays open
   win.on('close', (e) => {
     if (quitting) return;

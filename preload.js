@@ -3,7 +3,7 @@ contextBridge.exposeInMainWorld('api', {
   getLibrary: () => ipcRenderer.invoke('get-library'),
   onAway: (cb) => ipcRenderer.on('away', (_e, v) => cb(v)),
   hold: (v) => ipcRenderer.send('hold', v),
-  miniCover: (url) => ipcRenderer.send('mini-cover', url),
+  miniCover: (url, disc) => ipcRenderer.send('mini-cover', url, disc),
   miniOk: (v) => ipcRenderer.send('mini-ok', v),
   miniBar: (v) => ipcRenderer.send('mini-bar', v),
   addFolder: () => ipcRenderer.invoke('add-folder'),

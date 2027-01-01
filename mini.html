@@ -9,40 +9,54 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 #veil{clip-path:inset(0 0 0 0 round 0px)}
 #veil{opacity:0;background:#222}
 #tile{position:absolute;overflow:hidden;background:#2a2833;border-radius:0;box-shadow:0 0 0 rgba(0,0,0,0)}
+#spin{position:absolute;inset:0}
 #real,#crop{position:absolute;inset:0;background:center/cover no-repeat}
 canvas#crop{width:100%;height:100%;object-fit:cover}
 #real{display:grid;place-items:center;color:#e8b04a;font:700 30px 'Segoe UI Symbol',sans-serif}
 #bar{position:absolute;left:0;right:0;bottom:0;height:max(3px,4%);background:rgba(0,0,0,.45);opacity:0}
 #bar i{display:block;height:100%;width:0;background:#e8b04a;transition:width .45s linear}
-#bar[hidden]{display:none}
+#bar[hidden],#ring[hidden]{display:none}
+/* a record: round, keeps turning, the progress runs around its edge */
+#ring{position:absolute;inset:0;border-radius:50%;opacity:0;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - max(3px,8%)),#000 calc(100% - max(3px,8%) + 1px))}
+.disc #tile{background:transparent}
+.disc #real{border-radius:50%}
+.disc #crop,.disc #bar{display:none}
 /* leaving: quick start, soft landing */
 .out #card,.out #veil{transition:clip-path .36s cubic-bezier(.22,.9,.24,1)}
 .out #tile{transition:left .36s cubic-bezier(.22,.9,.24,1),top .36s cubic-bezier(.22,.9,.24,1),width .36s cubic-bezier(.22,.9,.24,1),height .36s cubic-bezier(.22,.9,.24,1),border-radius .36s,box-shadow .36s}
 .out #veil{transition:opacity .12s linear,clip-path .36s cubic-bezier(.22,.9,.24,1)}
 .out #crop{transition:opacity .2s linear .05s}
-.out #bar{transition:opacity .18s ease .3s}
+.out #bar,.out #ring{transition:opacity .18s ease .3s}
 /* coming back: a little faster, the titles and buttons show up at the end */
 .back #card,.back #veil{transition:clip-path .25s cubic-bezier(.3,.7,.2,1)}
 .back #tile{transition:left .25s cubic-bezier(.3,.7,.2,1),top .25s cubic-bezier(.3,.7,.2,1),width .25s cubic-bezier(.3,.7,.2,1),height .25s cubic-bezier(.3,.7,.2,1),border-radius .25s,box-shadow .25s}
 .back #veil{transition:opacity .11s linear .14s,clip-path .25s cubic-bezier(.3,.7,.2,1)}
 .back #crop{transition:opacity .15s linear .1s}
-.back #bar{transition:opacity .08s linear}
+.back #bar,.back #ring{transition:opacity .08s linear}
 </style></head>
-<body><canvas id="card"></canvas><div id="veil"></div><div id="tile"><div id="real">♫</div><canvas id="crop"></canvas><div id="bar" hidden><i></i></div></div>
+<body><canvas id="card"></canvas><div id="veil"></div><div id="tile"><div id="spin"><div id="real">♫</div><canvas id="crop"></canvas></div><div id="bar" hidden><i></i></div><div id="ring" hidden></div></div>
 <script>
 const $ = (id) => document.getElementById(id);
 const card = $('card'), veil = $('veil'), tile = $('tile'), real = $('real'), crop = $('crop'), track = $('bar'), fill = track.firstElementChild;
-let D = null; // { w, h, side, corner, stage: {x,y,w,h}, bg }
+let D = null; // { w, h, side, corner, stage: {x,y,w,h} (where the cover or the record is), bg, stageBg, spin }
+const spinEl = $('spin'), ring = $('ring');
+const turn = spinEl.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 5000, iterations: Infinity }); turn.cancel();
+function setSpin(s) { // same angle and speed as the record in MuTray
+  if (!s) { turn.cancel(); return; }
+  turn.play(); turn.currentTime = s.phase + (s.playing ? Date.now() - s.at : 0); if (!s.playing) turn.pause();
+}
+window.phase = () => (D && D.disc && turn.currentTime !== null ? turn.currentTime % 5000 : null);
+function shape(disc) { D.disc = disc; document.body.classList.toggle('disc', disc); }
 const box = (e, x, y, w, h) => Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
 const corner = () => ({ x: D.corner.right ? D.w - D.side : 0, y: D.corner.bottom ? D.h - D.side : 0 });
 function full() { // exactly what MuTray shows
-  card.style.clipPath = veil.style.clipPath = 'inset(0px 0px 0px 0px round 0px)'; veil.style.opacity = 0; crop.style.opacity = 1; track.style.opacity = 0;
-  box(tile, D.stage.x, D.stage.y, D.stage.w, D.stage.h); tile.style.borderRadius = '0px'; tile.style.boxShadow = '0 0 0 rgba(0,0,0,0)';
+  card.style.clipPath = veil.style.clipPath = 'inset(0px 0px 0px 0px round 0px)'; veil.style.opacity = 0; crop.style.opacity = 1; track.style.opacity = ring.style.opacity = 0;
+  box(tile, D.stage.x, D.stage.y, D.stage.w, D.stage.h); tile.style.borderRadius = D.disc ? '50%' : '0px'; tile.style.boxShadow = D.disc ? '0 4px 16px rgba(0,0,0,.45)' : '0 0 0 rgba(0,0,0,0)';
 }
 function small() { // only the cover, in the corner
   const c = corner();
-  card.style.clipPath = veil.style.clipPath = `inset(${c.y}px ${D.w - c.x - D.side}px ${D.h - c.y - D.side}px ${c.x}px round 10px)`; veil.style.opacity = 1; crop.style.opacity = 0; track.style.opacity = 1;
-  box(tile, c.x, c.y, D.side, D.side); tile.style.borderRadius = '10px'; tile.style.boxShadow = '0 3px 14px rgba(0,0,0,.35)';
+  card.style.clipPath = veil.style.clipPath = `inset(${c.y}px ${D.w - c.x - D.side}px ${D.h - c.y - D.side}px ${c.x}px round ${D.disc ? D.side / 2 : 10}px)`; veil.style.opacity = 1; crop.style.opacity = 0; track.style.opacity = ring.style.opacity = 1;
+  box(tile, c.x, c.y, D.side, D.side); tile.style.borderRadius = D.disc ? '50%' : '10px'; tile.style.boxShadow = '0 3px 14px rgba(0,0,0,.35)';
 }
 async function picture() { // the picture of MuTray, and the part of it where the cover is (drawn straight to canvases: fast)
   veil.style.background = D.bg;
@@ -53,12 +67,30 @@ async function picture() { // the picture of MuTray, and the part of it where th
   card.width = im.width; card.height = im.height; card.getContext('2d').drawImage(im, 0, 0);
   crop.width = Math.max(1, Math.round(D.stage.w * k)); crop.height = Math.max(1, Math.round(D.stage.h * k));
   crop.getContext('2d').drawImage(im, D.stage.x * k, D.stage.y * k, D.stage.w * k, D.stage.h * k, 0, 0, crop.width, crop.height);
+  if (D.disc) { const g = card.getContext('2d'); g.fillStyle = D.stageBg; g.beginPath(); g.arc((D.stage.x + D.stage.w / 2) * k, (D.stage.y + D.stage.h / 2) * k, D.stage.w / 2 * k + 1.5, 0, Math.PI * 2); g.fill(); } // the moving record is the only one
 }
 const painted = () => new Promise((res) => setTimeout(res, 20)); // a timer: a hidden window draws no animation frames
-window.cover = (url) => { real.style.backgroundImage = url ? 'url("' + url + '")' : ''; real.textContent = url ? '' : '♫'; };
-window.bar = (v) => { track.hidden = !v; if (!v) return; if (v.color) fill.style.background = v.color; fill.style.width = Math.max(0, Math.min(1, v.at)) * 100 + '%'; };
-window.prepare = async (d) => { D = d; document.body.className = ''; window.cover(d.cover); full(); await picture(); await painted(); return true; };
-window.shrink = () => { if (!D) return; document.body.className = 'out'; void tile.offsetWidth; small(); };
-window.grow = async (d) => { if (!D) return; if (d) { Object.assign(D, d); await picture(); } document.body.className = 'back'; void tile.offsetWidth; full(); };
+window.cover = (url, disc) => {
+  real.style.backgroundImage = url ? 'url("' + url + '")' : ''; real.textContent = url ? '' : '♫';
+  if (D && typeof disc === 'boolean' && disc !== D.disc) { shape(disc); if (disc) setSpin({ phase: 0, at: Date.now(), playing: true }); else setSpin(null); small(); } // the next track is (or is not) a record
+};
+window.bar = (v) => {
+  track.hidden = ring.hidden = !v; if (!v) return;
+  const at = Math.max(0, Math.min(1, v.at)) * 100, color = v.color || '#e8b04a';
+  fill.style.background = color; fill.style.width = at + '%'; ring.style.background = `conic-gradient(${color} ${at}%, rgba(0,0,0,.45) 0)`;
+  if (D && D.disc && turn.playState !== 'idle' && typeof v.playing === 'boolean') { if (v.playing) turn.play(); else turn.pause(); }
+};
+window.prepare = async (d) => {
+  D = d; document.body.className = ''; shape(!!d.spin); setSpin(d.spin); window.cover(d.cover, !!d.spin);
+  await picture(); if (d.animate) full(); else small(); // without animation: straight to the small cover
+  await painted(); return true;
+};
+const phaseOf = (name) => { document.body.classList.remove('out', 'back'); document.body.classList.add(name); };
+window.shrink = () => { if (!D) return; phaseOf('out'); void tile.offsetWidth; small(); };
+window.grow = async (d) => {
+  if (!D) return;
+  if (d) { const spinning = !!d.spin; Object.assign(D, d); if (spinning !== D.disc) { shape(spinning); setSpin(d.spin); } await picture(); }
+  phaseOf('back'); void tile.offsetWidth; full();
+};
 tile.addEventListener('mousedown', () => { location.hash = 'click' + Date.now(); }); // back to MuTray (when leaving = losing the focus)
 </script></body></html>
