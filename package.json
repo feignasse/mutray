@@ -27,14 +27,19 @@
       "index.html",
       "package.json",
       "logo.png",
-      "trayicons/*.png",
-      "logo-256.png"
+      "logo-256.png",
+      "!**/node_modules/**/*.{md,markdown,map,ts,flow}",
+      "!**/node_modules/**/{test,tests,__tests__,docs,example,examples}/**"
     ],
     "win": {
       "target": "portable",
       "signAndEditExecutable": false,
       "icon": "build/icon.ico"
-    }
+    },
+    "electronLanguages": [
+      "en-US",
+      "fr"
+    ]
   },
   "dependencies": {
     "music-metadata": "^7.14.0",

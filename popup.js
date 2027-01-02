@@ -15,7 +15,13 @@ function animate(ms, step, done) {
   }, 12);
 }
 
+let above = null; // bounds of the small cover, when MuTray is shrunk
 function position() {
+  if (above) { // right over the small cover (under it when there is no room above)
+    const wa = screen.getDisplayMatching(above).workArea, right = above.x + above.width / 2 >= wa.x + wa.width / 2;
+    let y = above.y - H - MARGIN; if (y < wa.y) y = above.y + above.height + MARGIN;
+    return { x: Math.max(wa.x, Math.min(right ? above.x + above.width - W : above.x, wa.x + wa.width - W)), y };
+  }
   const wa = screen.getPrimaryDisplay().workArea; // bottom-right corner, above the taskbar
   return { x: wa.x + wa.width - W - MARGIN, y: wa.y + wa.height - H - MARGIN };
 }
@@ -27,8 +33,9 @@ function fadeOut() {
     () => { if (win && !win.isDestroyed()) win.destroy(); win = null; closing = false; });
 }
 
-function show(data, seconds, scale = 1) {
+function show(data, seconds, scale = 1, over = null) {
   clearTimeout(hideTimer);
+  if (JSON.stringify(over) !== JSON.stringify(above)) { hideNow(); above = over; }
   if (scale !== zoom) { hideNow(); zoom = scale; W = Math.round(BASE_W * scale); H = Math.round(BASE_H * scale); }
   const arm = () => { hideTimer = setTimeout(fadeOut, seconds * 1000); };
   if (win && !win.isDestroyed() && !closing) { win.webContents.send('popup-data', data); arm(); return; } // already visible: just update it

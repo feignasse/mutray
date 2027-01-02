@@ -56,8 +56,9 @@ const box = (e, x, y, w, h) => Object.assign(e.style, { left: x + 'px', top: y +
 const room = () => ({ w: Math.min(D.w, innerWidth || D.w), h: Math.min(D.h, innerHeight || D.h), pad: D.disc ? 6 : 0 });
 const corner = () => { const r = room(); return { x: D.corner.right ? r.w - D.side - r.pad : r.pad, y: D.corner.bottom ? r.h - D.side - r.pad : r.pad }; };
 function full() { // exactly what MuTray shows
-  card.style.clipPath = veil.style.clipPath = 'inset(0px 0px 0px 0px round 0px)'; veil.style.opacity = 0; crop.style.opacity = 1; track.style.opacity = ring.style.opacity = 0;
-  box(tile, D.stage.x, D.stage.y, D.stage.w, D.stage.h); tile.style.borderRadius = D.disc ? '50%' : '0px'; tile.style.boxShadow = D.disc ? '0 4px 16px rgba(0,0,0,.45)' : '0 0 0 rgba(0,0,0,0)';
+  card.style.clipPath = veil.style.clipPath = `inset(0px 0px 0px 0px round ${D.radius || 0}px)`; veil.style.opacity = 0; // the corners stay as round as the window's crop.style.opacity = 1; track.style.opacity = ring.style.opacity = 0;
+  box(tile, D.stage.x, D.stage.y, D.stage.w, D.stage.h); const top = D.stage.y < 2 ? (D.radius || 0) : 0; // the cover reaches the top of the window: same corners
+  tile.style.borderRadius = D.disc ? '50%' : `${top}px ${top}px 0px 0px`; tile.style.boxShadow = D.disc ? '0 4px 16px rgba(0,0,0,.45)' : '0 0 0 rgba(0,0,0,0)';
 }
 function small() { // only the cover, in the corner
   const c = corner();

@@ -1,7 +1,7 @@
 const { app, BrowserWindow, Tray, nativeImage, screen, ipcMain, dialog, shell, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const mm = require('music-metadata');
+const mm = { parseFile: (...a) => require('music-metadata').parseFile(...a), selectCover: (p) => require('music-metadata').selectCover(p) }; // loaded on first use
 const { readTags, applyTags } = require('./tags');
 const popup = require('./popup');
 const lyrics = require('./lyrics');
@@ -136,12 +136,29 @@ function showWindow() {
   if (!win) return;
   if (inTaskbar()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); return; }
   if (shown) { win.focus(); return; }
+  if (closingSmall) closingSmall();
   base = place(); shown = true; armed = false; lostFocus = false;
   win.setOpacity(0); put(base.dir * 14); win.show(); win.focus(); win.webContents.send('vis', true, true); // true, true = shown, reopened from the tray
   animate(120, (t) => { const e = ease(t); win.setOpacity(e); put(base.dir * 14 * (1 - e)); });
 }
+let closingSmall = null;
+function closeSmall() {
+  stopTimers(); miniRunId++; miniOn = false; away = false; armed = false; lostFocus = false; leftAt = 0;
+  shown = false; lastHide = Date.now(); lyrics.hide(); popup.hideNow();
+  const m = miniWin, t0 = Date.now(); let timer = null;
+  const done = () => {
+    clearInterval(timer); closingSmall = null;
+    if (m && !m.isDestroyed()) { m.hide(); m.setOpacity(1); }
+    if (!win || win.isDestroyed()) return;
+    win.hide(); unpark(); // put back in place only once it is hidden
+    win.webContents.send('away', false); win.webContents.send('vis', false);
+  };
+  closingSmall = done;
+  timer = setInterval(() => { const k = Math.min(1, (Date.now() - t0) / 90); if (m && !m.isDestroyed()) m.setOpacity(1 - k); if (k >= 1) done(); }, 10);
+}
 function closeWindow() {
   if (inTaskbar() || !shown) return; // in taskbar mode the window stays where it is
+  if (home && miniWin && !miniWin.isDestroyed() && miniWin.isVisible()) { closeSmall(); return; }
   setAway(false, true); armed = false; lostFocus = false;
   shown = false; lastHide = Date.now(); lyrics.hide();
   animate(90, (t) => { const e = ease(t); win.setOpacity(1 - e); put(base.dir * 10 * e); }, () => { win.hide(); win.setOpacity(1); win.webContents.send('vis', false); });
@@ -198,6 +215,7 @@ function park() {
   win.setBounds({ x: left - home.width - 400, y: home.y, width: home.width, height: home.height });
 }
 function unpark() { if (!home) return; const b = home; home = null; if (win && !win.isDestroyed()) win.setBounds(b); }
+const WIN_RADIUS = process.platform === 'win32' && +require('os').release().split('.')[2] >= 22000 ? 8 : 0; // Windows 11
 function looksBlank(im) { // a picture taken before the page was drawn again: the lower part is one flat colour
   const b = im.toBitmap(), seen = new Set();
   for (let i = Math.floor(b.length / 4 * 0.66) * 4; i < b.length && seen.size < 4; i += 4 * 97) seen.add((b[i] >> 4) | ((b[i + 1] >> 4) << 4) | ((b[i + 2] >> 4) << 8));
@@ -221,7 +239,7 @@ async function snapshot(prepareIt) {
   if (!info) return null;
   let shot = null;
   try { const im = await win.webContents.capturePage(); if (!im.isEmpty() && !looksBlank(im)) shot = 'data:image/jpeg;base64,' + im.toJPEG(94).toString('base64'); } catch {}
-  return { shot, w: b.width, h: b.height, bg: info.bg, stageBg: info.stageBg, spin: info.spin, stage: { x: info.x * z, y: info.y * z, w: info.w * z, h: info.h * z } };
+  return { shot, radius: WIN_RADIUS, w: b.width, h: b.height, bg: info.bg, stageBg: info.stageBg, spin: info.spin, stage: { x: info.x * z, y: info.y * z, w: info.w * z, h: info.h * z } };
 }
 async function shrink() { // the small window keeps the full size: resizing a transparent window makes Windows flash its old picture
   if (!miniReady || !miniOn) return;
@@ -248,6 +266,7 @@ function enterMini() {
   lyrics.hide(); makeMini(); shrink();
 }
 async function exitMini(instant) {
+  if (miniOn) popup.hideNow(); // it was placed for the small cover
   if (!miniOn) { if (instant && home) { stopTimers(); miniRunId++; unpark(); if (miniWin && !miniWin.isDestroyed()) miniWin.hide(); } return; }
   stopTimers(); miniOn = false; const my = ++miniRunId;
   const gone = () => { if (miniWin && !miniWin.isDestroyed()) miniWin.hide(); };
@@ -446,7 +465,9 @@ ipcMain.on('settings', (_e, s) => {
   if (cfg.mode !== prev) applyMode();
 });
 ipcMain.on('win-min', () => { if (win) win.minimize(); });
-ipcMain.on('track-changed', (_e, d) => { if (cfg.popupSec > 0 && !shown) { try { popup.show(d, cfg.popupSec, scale()); } catch (e) { console.error('popup', e); } } }); // only while the window is closed
+ipcMain.on('track-changed', (_e, d) => { // while the window is closed, or above the small cover
+  if (cfg.popupSec > 0 && (!shown || miniOn)) { try { popup.show(d, cfg.popupSec, scale(), shown && miniOn ? miniRect() : null); } catch (e) { console.error('popup', e); } }
+});
 ipcMain.on('state', (_e, s) => {
   if (!tray) return; // taskbar mode: no tray icon
   // s.icon = the cover drawn by the page (grey while paused); otherwise the logo

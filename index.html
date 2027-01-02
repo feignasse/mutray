@@ -575,6 +575,44 @@ html.tinted .catgo{border-color:color-mix(in srgb,var(--accent) 34%,transparent)
 #v-play[data-align=center] .nowrow h2{padding-left:0}
 #v-play[data-align=right] #favBtn{order:-2}
 #v-play[data-align=right] #qBtn{order:-1}
+/* v29: Sound tab, devices in the manner of Ableton's stock plugins */
+.blk.dev{padding:0;border-radius:5px;overflow:hidden;margin:7px 0}
+.blk.dev>.sec{margin:0;padding:3px 7px 3px 9px;min-height:26px;background:var(--surface2);display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-size:11.5px;font-weight:700;color:var(--text)}
+.blk.dev>.sec>span{flex:1;color:inherit}
+html.tinted .blk.dev>.sec{color:var(--accent-text);background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
+.dbody{padding:7px 8px 8px}
+.rst{width:20px;height:20px;padding:0;border:0;border-radius:3px;background:none;color:var(--muted);font:700 13px/1 system-ui;cursor:pointer}
+.rst:hover{background:var(--surface);color:var(--text)}
+.screen{display:block;width:100%;box-sizing:border-box;border-radius:3px;background:color-mix(in srgb,var(--bg) 78%,#000);border:1px solid var(--surface2);touch-action:none}
+#cvEq{cursor:ns-resize}
+.readrow{display:flex;justify-content:space-between;align-items:baseline;margin:4px 1px;font-size:10px;color:var(--muted)}
+.readrow b{color:var(--accent-text);font-size:11.5px;font-variant-numeric:tabular-nums}
+.eqfoot{display:flex;gap:10px;align-items:flex-start}
+.eqside{flex:1;min-width:0}
+.krow{display:flex;justify-content:space-around;gap:2px;margin-top:6px}
+.kn{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:52px}
+.kn .cap{font-size:9.5px;color:var(--muted);white-space:nowrap}
+.kn output{font-size:10px;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
+.blk.dev .knob{width:38px;height:38px;margin:0}
+.blk.dev .knob svg{width:38px;height:38px}
+.knob.dim{opacity:.35;pointer-events:none}
+.split{display:flex;gap:8px;align-items:center}
+.split>.screen{flex:none;width:112px}
+.kgrid{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px;justify-items:center}
+.agrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 2px;justify-items:center}
+.lcd{display:flex;gap:8px}
+.lcd>div{flex:1;border-radius:3px;padding:4px 8px;background:color-mix(in srgb,var(--bg) 78%,#000);border:1px solid var(--surface2)}
+.lcd small{display:block;font-size:9px;color:var(--muted)}
+.lcd b{display:block;font-size:13px;font-variant-numeric:tabular-nums;color:var(--accent-text);white-space:nowrap}
+.seg.abl{border-radius:3px;gap:2px;padding:2px}
+.seg.abl button{border-radius:2px;font-size:10.5px}
+.seg.abl.fxtype{margin:0 0 6px}
+.boxbtn{border:1px solid var(--surface2);border-radius:3px;background:var(--surface);color:var(--text);font:700 11px/1 inherit;padding:6px 10px;cursor:pointer}
+.boxbtn.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.dev .syncrow{margin:7px 0 0;flex-wrap:nowrap}
+.dev .rngrow{margin-top:6px}
+.dev .ambnote{margin:8px 0 0}
+.fxlist.bypassed .blk[data-blk=amb]{opacity:1}
 </style>
 </head>
 <body>
@@ -707,6 +745,7 @@ html.tinted .catgo{border-color:color-mix(in srgb,var(--accent) 34%,transparent)
   <button id="ctxNextTrack" role="menuitem"><svg viewBox="0 0 24 24"><path d="M4 10h12v2H4zm0-4h12v2H4zm0 8h8v2H4zm10 0v6l5-3z"/></svg><span>Play after current track</span></button>
   <button id="ctxNextAlbum" role="menuitem"><svg viewBox="0 0 24 24"><path d="M4 10h12v2H4zm0-4h12v2H4zm0 8h8v2H4zm10 0v6l5-3z"/></svg><span>Play after current album</span></button>
   <button id="ctxEdit" role="menuitem"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span id="ctxLabel">Edit metadata…</span></button>
+  <button id="ctxMix" role="menuitem"><svg viewBox="0 0 24 24"><path d="M3 5h2c4 0 6 3 7 5s3 7 7 7h2v2h-2c-4 0-6-3-7-5S9 7 5 7H3zm0 12h2c2 0 3.300-.800 4.300-2l1.400 1.600C9.400 18.100 7.600 19 5 19H3zm12-10.600C16.200 5.500 17.500 5 19 5h2v2h-2c-1.600 0-2.800.700-3.700 1.800z"/></svg><span id="ctxMixLabel"></span></button>
   <button id="ctxAdd" role="menuitem"><svg viewBox="0 0 24 24"><path d="M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm15 0v-4h2v4h4v2h-4v4h-2v-4h-4v-2z"/></svg><span>Add to playlist…</span></button>
   <button id="ctxShow" role="menuitem"><svg viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z"/></svg><span>Show in File Explorer</span></button>
 </div>
@@ -1074,7 +1113,7 @@ const ST_DEFAULT = { autoScroll: false, norm: false, normLevel: 'strong', scroll
   resume: 'pos', seekStyle: 'wave', coverStyle: 'auto', pulse: 'subtle', timeMode: 'total', gestures: true, hotkeys: false,
   textAlign: 'left', miniCover: false, miniSize: 2, awayOn: 'mouse', miniAnim: true, leaveDelay: 0, backToPlayer: true, albumCount: true,
   mixSections: true, mix: 'off', mixSec: 6, mixCurve: 'smooth', mixTrim: true, mixGapless: true, mixSkip: false, mixBpm: true, mixBass: true, mixSweep: false, scale: 100 };
-let coverImg = null, coverThemeActive = false, coverPals = null; // declared early: the theme code below may run before the player code
+let coverImg = null, coverThemeActive = false, coverPals = null, awayNow = false; // declared early: the theme code below may run before the player code
 let st = Object.assign({}, ST_DEFAULT);
 try { Object.assign(st, JSON.parse(localStorage.getItem('settings') || '{}')); } catch {}
 if (st.popupSec === 1) st.popupSec = 2;
@@ -1491,7 +1530,7 @@ async function load(i, play) {
   const my = ++loadToken;
   if (!MIX.own) { // a track chosen by hand
     stopTail(); MIX.pending = null;
-    if (st.mixSkip && G && !audio.paused && play) { fadeIn(G.inGain.gain.value, 0, 0.22); await new Promise((r) => setTimeout(r, 230)); if (my !== loadToken) return; MIX.pending = { len: 0.3, start: 0, rate: 1, curve: 'linear' }; }
+    if (st.mixSkip && G && !audio.paused && play && !keptWhole(queue[qi], queue[i])) { fadeIn(G.inGain.gain.value, 0, 0.22); await new Promise((r) => setTimeout(r, 230)); if (my !== loadToken) return; MIX.pending = { len: 0.3, start: 0, rate: 1, curve: 'linear' }; }
   }
   disengage(); resetMix(!MIX.pending);
   ensureShuffle(i); if (!nextTip.hidden) showTip();
@@ -1534,7 +1573,7 @@ async function preNorm() { // measure the next tracks while the current one play
   } finally { preBusy = false; }
 }
 function notifyTrack(t) { // pop-up when a track starts while the window is closed (the main process decides whether to show it)
-  if (!st.popupSec || !isHidden()) return;
+  if (!st.popupSec || (!isHidden() && !awayNow)) return; // awayNow: the window may be shrunk to the cover
   Promise.race([getCover(t), new Promise((r) => setTimeout(() => r(null), 500))]).then(async (u) => {
     if (queue[qi] !== t) return;
     let thumb = null;
@@ -1839,7 +1878,7 @@ try {
 const saveUserPresets = () => { try { localStorage.setItem('eqPresets', JSON.stringify(userPresets)); } catch {} };
 
 const FX_DEFAULT = { tempo: 100, pitch: 0, dMix: 0, dTime: 300, dFb: 35, dPP: 0, dTone: 0, dSync: false, dNote: '1/8',
-  aOcean: 0, aRain: 0, aThunder: 0, aWind: 0, aForest: 0, aNight: 0, aStream: 0, aFire: 0, rMix: 0, rType: 'hall', mType: 'chorus', mRate: 1.2, mDepth: 50, sat: 0, wow: 0, crackle: 0, rSize: 2, rPre: 0, rLo: 100, rHi: 8000, spread: 100, spreadLow: 120, gain: 0, bass: 0, mid: 0, high: 0,
+  aOcean: 0, aRain: 0, aThunder: 0, aWind: 0, aForest: 0, aNight: 0, aStream: 0, aFire: 0, fine: 0, pan: 0, rMix: 0, rType: 'hall', mType: 'chorus', mRate: 1.2, mDepth: 50, sat: 0, wow: 0, crackle: 0, rSize: 2, rPre: 0, rLo: 100, rHi: 8000, spread: 100, spreadLow: 120, gain: 0, bass: 0, mid: 0, high: 0,
   eq: zero10(), on: { tp: false, d: false, r: false, s: false, eq: false, bass: false, mod: false, lofi: false, amb: false } };
 let fx = JSON.parse(JSON.stringify(FX_DEFAULT));
 try {
@@ -1849,6 +1888,7 @@ try {
   if (!Array.isArray(fx.eq) || fx.eq.length !== EQ_F.length) fx.eq = zero10(); // saved by an older version
   if (fx.pitch > 5 || fx.pitch < -5) fx.pitch = Math.max(-5, Math.min(5, fx.pitch));
 } catch {}
+const semis = () => fx.pitch + (fx.fine || 0) / 100; // pitch knob + fine tune, in semitones
 const saveFx = () => { try { localStorage.setItem('fx', JSON.stringify(fx)); } catch {} };
 let fxBypass = false; // "Bypass": hear the original sound without losing the settings (not saved)
 const isOn = (k) => !fxBypass && fx.on[k];
@@ -1919,7 +1959,7 @@ function ensureGraph() {
     M.connect(merge, 0, 0); side.connect(merge, 0, 0);
     M.connect(merge, 0, 1); side.connect(Sneg); Sneg.connect(merge, 0, 1);
     merge.connect(G.sProc); G.sProc.connect(G.post);
-    const modOut = g(1); G.post.connect(modOut);
+    G.pan = ctx.createStereoPanner(); G.post.connect(G.pan); const modOut = g(1); G.pan.connect(modOut);
     // lo-fi: tape saturation, wow & flutter (slow and fast pitch wobble), vinyl crackle
     G.sat = ctx.createWaveShaper(); G.sat.oversample = '2x'; G.satGain = g(1); G.satTone = ctx.createBiquadFilter(); G.satTone.type = 'lowpass'; G.satTone.frequency.value = 20000; G.satTone.Q.value = -3.0103;
     G.wow = ctx.createDelay(0.05); G.wowD = g(0); G.fluD = g(0);
@@ -1949,7 +1989,9 @@ function ensureGraph() {
     G.lim = ctx.createDynamicsCompressor(); // brick-wall style limiter: only acts near 0 dBFS
     G.lim.threshold.value = -1.5; G.lim.knee.value = 0; G.lim.ratio.value = 20; G.lim.attack.value = 0.002; G.lim.release.value = 0.08;
     G.trim = g(0.9016); // the compressor node adds about 0.9 dB of make-up gain by itself: cancelled here so quiet audio is untouched
-    G.master.connect(G.norm); G.norm.connect(G.lim); G.lim.connect(G.trim); G.sleep = ctx.createGain(); G.trim.connect(G.sleep); G.sleep.connect(ctx.destination); // sleep: the fade of the sleep timer
+    G.master.connect(G.norm); G.norm.connect(G.lim); G.lim.connect(G.trim); G.sleep = ctx.createGain(); G.trim.connect(G.sleep); G.sleep.connect(ctx.destination);
+    G.anOut = ctx.createAnalyser(); G.anOut.fftSize = 2048; G.anOut.smoothingTimeConstant = 0.75; G.sleep.connect(G.anOut); // for the displays of the Sound tab
+    G.anL = ctx.createAnalyser(); G.anR = ctx.createAnalyser(); G.anL.fftSize = G.anR.fftSize = 512; const viz = ctx.createChannelSplitter(2); G.sleep.connect(viz); viz.connect(G.anL, 0); viz.connect(G.anR, 1); // sleep: the fade of the sleep timer
     const src = ctx.createMediaElementSource(audio); // last: the element is rerouted only once everything above exists
     G.inBass = ctx.createBiquadFilter(); G.inBass.type = 'lowshelf'; G.inBass.frequency.value = 220; G.inGain = g(1); // transitions: the incoming song
     src.connect(G.inBass); G.inBass.connect(G.inGain); G.inGain.connect(G.elGain); G.elGain.connect(G.bypass); G.elGain.connect(G.shift); G.elGain.connect(G.shiftW); // elGain: the element's own sound (muted while the engine plays)
@@ -1963,10 +2005,10 @@ function applyNorm(db, tc = 0.03) {
 function applyTempo() { audio.defaultPlaybackRate = audio.playbackRate = (isOn('tp') ? fx.tempo : 100) / 100; audio.preservesPitch = ENG.state !== 'live'; } // with the engine the element only keeps the time (muted), plain resampling is enough
 function applyPitch() {
   if (!G) return;
-  const now = ctx.currentTime, tc = 0.02, s = isOn('tp') && ENG.state !== 'live' ? fx.pitch : 0; // the engine handles the pitch while it is live
+  const now = ctx.currentTime, tc = 0.02, s = isOn('tp') && ENG.state !== 'live' ? semis() : 0; // the engine handles the pitch while it is live
   if (!s) {
     G.bypass.gain.setTargetAtTime(1, now, tc); G.shift.gain.setTargetAtTime(0, now, tc); G.shiftW.gain.setTargetAtTime(0, now, tc);
-    if (G.pv) setTimeout(() => { if (!(isOn('tp') && fx.pitch) && G.pv) G.pv.port.postMessage({ active: false }); }, 250); // stop the vocoder once faded out
+    if (G.pv) setTimeout(() => { if (!(isOn('tp') && semis()) && G.pv) G.pv.port.postMessage({ active: false }); }, 250); // stop the vocoder once faded out
     return;
   }
   if (G.pv) {
@@ -1987,6 +2029,7 @@ function applyEq() {
 function applySpread() {
   if (!G) return; const now = ctx.currentTime, w = isOn('s') ? fx.spread / 100 : 1, active = w !== 1, fc = Math.max(10, fx.spreadLow);
   G.width.gain.setTargetAtTime(w, now, 0.02);
+  G.pan.pan.setTargetAtTime(isOn('s') ? (fx.pan || 0) / 50 : 0, now, 0.02);
   for (const n of G.sCut) n.frequency.setTargetAtTime(fc, now, 0.05); // below this frequency the side signal is not widened
   G.sProc.gain.setTargetAtTime(active ? 1 : 0, now, 0.02); G.sBypass.gain.setTargetAtTime(active ? 0 : 1, now, 0.02);
 }
@@ -2067,12 +2110,12 @@ function applyReverb(rebuild) {
 /* ---------- high-quality tempo / pitch engine: control (the DSP is in the 'eng-src' worklet) ---------- */
 const ENG = { state: 'off', file: null, token: 0, heard: 0, timer: 0 }; // state: off | loading | starting | live
 const engPos = () => ({ pos: audio.currentTime * ctx.sampleRate, ctxTime: ctx.currentTime, playing: !audio.paused });
-const engParams = () => ({ T: fx.tempo / 100, P: 2 ** (fx.pitch / 12) });
+const engParams = () => ({ T: fx.tempo / 100, P: 2 ** (semis() / 12) });
 const setEngNote = (t) => { const e = document.getElementById('engNote'); if (e) e.textContent = t; };
 function engineSync() { if (G && G.eng && (ENG.state === 'live' || ENG.state === 'starting')) G.eng.port.postMessage(Object.assign({ type: 'sync' }, engPos())); }
 function updateEngine() { // called when tempo / pitch / their switch change, and when a track starts
   if (!G || !G.eng) return;
-  const t = queue[qi], want = isOn('tp') && (fx.tempo !== 100 || fx.pitch !== 0) && t;
+  const t = queue[qi], want = isOn('tp') && (fx.tempo !== 100 || semis() !== 0) && t;
   if (!want) { disengage(); setEngNote(''); return; }
   if (!(audio.duration > 0)) { setTimeout(updateEngine, 400); return; }
   if (audio.duration > 600) { setEngNote('Standard mode (tracks over 10 min)'); return; }
@@ -2136,11 +2179,11 @@ const head = (title, id) => `<div class="sec"><span>${title}</span><button class
 function knobHtml(id, label) {
   return `<div class="knob" data-knob="${id}" role="slider" tabindex="0" aria-label="${label}"><svg viewBox="0 0 48 48"><path class="kT" fill="none" stroke="var(--surface2)" stroke-width="4" stroke-linecap="round"/><path class="kV" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="24" r="12" fill="var(--surface2)"/><line class="kP" x1="24" y1="24" stroke="var(--text)" stroke-width="2.5" stroke-linecap="round"/></svg></div>`;
 }
-const seg = (key, items) => `<div class="seg fxtype" data-fxseg="${key}">${items.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('')}</div>`;
+const seg = (key, items) => `<div class="seg abl fxtype" data-fxseg="${key}">${items.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('')}</div>`;
 const knobUnit = (id, label) => `<div class="knobbox"><span class="cap">${label}</span>${knobHtml(id, label)}<output id="o-${id}"></output></div>`;
 
 // ---- presets for everything except the equalizer (tempo, pitch, delay, reverb, bass, stereo)
-const FXP_KEYS = ['tempo', 'pitch', 'dMix', 'dTime', 'dFb', 'dPP', 'dTone', 'dSync', 'dNote', 'rMix', 'rSize', 'rPre', 'rLo', 'rHi', 'spread', 'spreadLow', 'bass', 'mid', 'high', 'rType', 'sat', 'wow', 'crackle'];
+const FXP_KEYS = ['tempo', 'pitch', 'dMix', 'dTime', 'dFb', 'dPP', 'dTone', 'dSync', 'dNote', 'rMix', 'rSize', 'rPre', 'rLo', 'rHi', 'spread', 'spreadLow', 'pan', 'fine', 'bass', 'mid', 'high', 'rType', 'sat', 'wow', 'crackle'];
 const FXP_SECS = ['tp', 'd', 'r', 's', 'bass', 'lofi'];
 const fxpBase = () => { const o = {}; for (const k of FXP_KEYS) o[k] = FX_DEFAULT[k]; return o; };
 const FXP_RAW = {
@@ -2189,42 +2232,37 @@ function syncBpm() {
   e.textContent = fx.dSync ? (trackBpm ? 'Synced to ' + trackBpm + ' BPM' : 'Waiting for the tempo of the track…') : (trackBpm ? 'Track tempo: ' + trackBpm + ' BPM' : '');
 }
 
+const device = (id, title, body, extra = '') => `<div class="blk dev" data-blk="${id}"><div class="sec"><span>${title}</span>${extra}<button class="rst" type="button" data-reset="${id}" title="Reset ${title}" aria-label="Reset ${title}">↺</button><button class="tog" data-on="${id}" aria-label="${title} on/off"></button></div><div class="dbody">${body}</div></div>`;
+const kn = (id, label) => `<div class="kn"><span class="cap">${label}</span>${knobHtml(id, label)}<output id="o-${id}"></output></div>`;
+const knobs = (...list) => `<div class="krow">${list.map(([id, label]) => kn(id, label)).join('')}</div>`;
+const screen = (id, h, label) => `<canvas class="screen" id="${id}" style="height:${h}px" aria-label="${label}"></canvas>`;
+const AMB_NAMES = { aOcean: 'Ocean', aRain: 'Rain', aThunder: 'Thunder', aWind: 'Wind', aForest: 'Forest', aNight: 'Night', aStream: 'Stream', aFire: 'Fire' };
 function buildFx() {
   $('#fxlist').innerHTML =
-    `<div class="fxbar"><button class="chip" id="fxBypassBtn" aria-pressed="false">Bypass</button><span class="lim" id="limLamp" title="Lights up when the limiter has to hold the level back"><i></i>Limiter</span></div>
-     <div class="blk" data-blk="fxp"><div class="sec"><span>Effects presets</span></div>
+    `<div class="fxbar"><button class="chip" id="fxBypassBtn" aria-pressed="false">Bypass</button><span class="lim" id="limLamp" title="Lights up when the limiter has to hold the level back"><i></i>Limiter</span></div>` +
+    device('eq', 'EQ Eight', screen('cvEq', 130, 'Equalizer curve: drag a point up or down') +
+      `<div class="readrow"><b id="eqBand"></b><span>drag a point · double-click = 0</span></div>
+       <div class="eqfoot">${kn('gain', 'Output')}<div class="eqside">
+         <div class="presetrow"><select id="presetSel" aria-label="Equalizer preset"></select><button class="chip" id="presetSave">Save…</button><button class="chip" id="presetDel">Delete</button></div>
+         <div class="savebox" id="saveBox" hidden><input type="text" id="presetName" maxlength="24" placeholder="Preset name"><button class="chip prim" id="presetOk">Save</button><button class="chip" id="presetCancel">Cancel</button></div>
+         <div class="devrow"><span id="devName"></span><button class="chip" id="devLink" type="button"></button></div></div></div>`) +
+    `<div class="fxsep">Effects</div>
+     <div class="blk dev" data-blk="fxp"><div class="sec"><span>Effects presets</span></div><div class="dbody">
        <div class="presetrow"><select id="fxpSel" aria-label="Effects preset"></select><button class="chip" id="fxpSave">Save…</button><button class="chip" id="fxpDel">Delete</button></div>
-       <div class="savebox" id="fxpBox" hidden><input type="text" id="fxpName" maxlength="24" placeholder="Preset name"><button class="chip prim" id="fxpOk">Save</button><button class="chip" id="fxpCancel">Cancel</button></div></div>
-     <div class="blk" data-blk="tp">${head('Tempo &amp; Pitch', 'tp')}<div class="duo2">${knobUnit('tempo', 'Tempo')}${knobUnit('pitch', 'Pitch')}</div><div class="engnote" id="engNote"></div></div>
-     <div class="blk" data-blk="d">${head('Delay', 'd')}${row('dMix')}${row('dTime')}${row('dFb')}${row('dPP')}${row('dTone')}
-         <div class="syncrow"><button class="chip" id="dSyncBtn" data-fxtog="dSync">Sync to tempo</button><div class="seg" data-fxseg="dNote"><button data-v="1/4">1/4</button><button data-v="1/8">1/8</button><button data-v="1/8.">1/8·</button><button data-v="1/16">1/16</button></div></div>
-         <small id="bpmRead"></small></div>
-     <div class="blk" data-blk="r">${head('Reverb', 'r')}${seg('rType', [['room', 'Room'], ['hall', 'Hall'], ['plate', 'Plate'], ['spring', 'Spring']])}${row('rMix')}${row('rSize')}${row('rPre')}
-         <div class="rngrow"><span>Range</span><output id="o-rRange"></output></div>
-         <div class="dual" id="rRange" title="Double-click to reset"><div class="dtrack"><div class="dfill"></div></div><button class="dh" data-h="lo" role="slider" aria-label="Reverb low cut"></button><button class="dh" data-h="hi" role="slider" aria-label="Reverb high cut"></button></div></div>
-     <div class="blk" data-blk="amb">${head('Ambient sounds', 'amb')}<p class="ambnote">Plays all the time, even when the music is paused.</p>${row('aOcean')}${row('aRain')}${row('aThunder')}${row('aWind')}${row('aForest')}${row('aNight')}${row('aStream')}${row('aFire')}</div>
-     <div class="blk" data-blk="lofi">${head('Lo-Fi', 'lofi')}${row('sat')}${row('wow')}${row('crackle')}</div>
-     <div class="duo">
-       <div class="blk" data-blk="bass">${head('Tone', 'bass')}<div class="tone3">${toneBand('bass')}${toneBand('mid')}${toneBand('high')}</div></div>
-       <div class="blk" data-blk="s">${head('Stereo', 's')}<div class="knobbox">${knobHtml('spread', 'Stereo spread')}<output id="o-spread"></output></div>${row('spreadLow')}</div>
-     </div>
-     <div class="blk" data-blk="eq">${head('Equalizer', 'eq')}
-       <div class="presetrow"><select id="presetSel" aria-label="Equalizer preset"></select><button class="chip" id="presetSave">Save…</button><button class="chip" id="presetDel">Delete</button></div>
-       <div class="savebox" id="saveBox" hidden><input type="text" id="presetName" maxlength="24" placeholder="Preset name"><button class="chip prim" id="presetOk">Save</button><button class="chip" id="presetCancel">Cancel</button></div>
-       ${row('gain')}
-       <div class="devrow"><span id="devName"></span><button class="chip" id="devLink" type="button"></button></div>
-       <div class="eq">${EQ_F.map((_, i) => `<div class="band"><output id="eo-${i}"></output><div class="vs"><input type="range" data-eq="${i}" min="-12" max="12" step="0.5" aria-label="${EQ_L[i]} Hz"></div><span>${EQ_L[i]}</span></div>`).join('')}</div>
-     </div>`;
-  const L = $('#fxlist'), unit = (b) => { const e = L.querySelector('[data-blk="' + b + '"]'); return e.parentElement !== L ? e.parentElement : e; };
-  const sep = document.createElement('div'); sep.className = 'fxsep'; sep.textContent = 'Effects';
-  L.appendChild(unit('eq')); L.appendChild(sep); ['fxp', 'bass', 'tp', 'd', 'r', 'lofi'].forEach((b) => L.appendChild(unit(b)));
-  const air = document.createElement('div'); air.className = 'fxsep'; air.textContent = 'Atmosphere'; L.appendChild(air); L.appendChild(unit('amb'));
-  L.prepend(L.querySelector('.fxbar'));
-  // the 10-band equalizer is folded unless opened (remembered)
-  const eqb = L.querySelector('[data-blk=eq]'), title = eqb.querySelector('.sec span'), fold = document.createElement('button');
-  fold.className = 'eqfold'; fold.id = 'eqFold'; fold.textContent = 'EQ'; title.replaceWith(fold);
-  let open = false; try { open = localStorage.getItem('eqOpen') === '1'; } catch {}
-  eqb.classList.toggle('folded', !open); fold.setAttribute('aria-expanded', open);
+       <div class="savebox" id="fxpBox" hidden><input type="text" id="fxpName" maxlength="24" placeholder="Preset name"><button class="chip prim" id="fxpOk">Save</button><button class="chip" id="fxpCancel">Cancel</button></div></div></div>` +
+    device('bass', 'Channel EQ', screen('cvTone', 56, 'Tone curve') + knobs(['bass', 'Low'], ['mid', 'Mid'], ['high', 'High'])) +
+    device('s', 'Utility', `<div class="split">${screen('cvScope', 104, 'Stereo image')}<div class="kgrid">${kn('spread', 'Width')}${kn('pan', 'Balance')}${kn('spreadLow', 'Bass mono')}</div></div>`) +
+    device('tp', 'Tempo &amp; Pitch', `<div class="lcd"><div><small>Tempo</small><b id="lcdTempo"></b></div><div><small>Key shift</small><b id="lcdPitch"></b></div></div>` +
+      knobs(['tempo', 'Tempo'], ['pitch', 'Pitch'], ['fine', 'Fine']) + `<div class="engnote" id="engNote"></div>`) +
+    device('d', 'Echo', screen('cvEcho', 64, 'Echoes over time') + knobs(['dTime', 'Time'], ['dFb', 'Feedback'], ['dPP', 'Ping-pong'], ['dTone', 'Filter'], ['dMix', 'Dry/Wet']) +
+      `<div class="syncrow"><button class="boxbtn" id="dSyncBtn" data-fxtog="dSync">Sync</button><div class="seg abl" data-fxseg="dNote"><button data-v="1/4">1/4</button><button data-v="1/8">1/8</button><button data-v="1/8.">1/8·</button><button data-v="1/16">1/16</button></div></div><small id="bpmRead"></small>`) +
+    device('r', 'Reverb', seg('rType', [['room', 'Room'], ['hall', 'Hall'], ['plate', 'Plate'], ['spring', 'Spring']]) + screen('cvVerb', 60, 'Reverb tail') +
+      `<div class="rngrow"><span>Input filter</span><output id="o-rRange"></output></div>
+       <div class="dual" id="rRange" title="Double-click to reset"><div class="dtrack"><div class="dfill"></div></div><button class="dh" data-h="lo" role="slider" aria-label="Reverb low cut"></button><button class="dh" data-h="hi" role="slider" aria-label="Reverb high cut"></button></div>` +
+      knobs(['rPre', 'Predelay'], ['rSize', 'Decay'], ['rMix', 'Dry/Wet'])) +
+    device('lofi', 'Vinyl Distortion', screen('cvLofi', 60, 'Saturation curve, wobble and crackle') + knobs(['sat', 'Drive'], ['wow', 'Wow'], ['crackle', 'Crackle'])) +
+    `<div class="fxsep">Atmosphere</div>` +
+    device('amb', 'Ambient sounds', `<div class="agrid">${AMB.map((k) => kn(k, AMB_NAMES[k])).join('')}</div><p class="ambnote">Plays all the time, even when the music is paused.</p>`);
   renderPresetSel(); renderFxpSel(); syncFx(); renderDevice();
 }
 function setFill(inp) { inp.style.setProperty('--p', ((inp.value - inp.min) / (inp.max - inp.min) * 100) + '%'); }
@@ -2281,10 +2319,10 @@ function syncFx() {
   });
   document.querySelectorAll('#fxlist [data-fxseg]').forEach((g) => g.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(fx[g.dataset.fxseg]))));
   $('#dSyncBtn').classList.toggle('on', !!fx.dSync);
-  const synced = fx.dSync && trackBpm > 0, ti = document.querySelector('#fxlist input[data-k=dTime]');
-  ti.disabled = synced; if (synced) $('#o-dTime').textContent = Math.round(delayTime() * 1000) + ' ms';
-  drawKnobs(); drawDual(); syncPresetSel(); syncFxp(); syncBpm(); renderDevice();
+  drawKnobs();
+  const synced = fx.dSync && trackBpm > 0; document.querySelector('.knob[data-knob=dTime]').classList.toggle('dim', synced); if (synced) $('#o-dTime').textContent = Math.round(delayTime() * 1000) + ' ms'; drawDual(); syncPresetSel(); syncFxp(); syncBpm(); renderDevice();
   $('#fxBypassBtn').setAttribute('aria-pressed', fxBypass); $('#fxlist').classList.toggle('bypassed', fxBypass);
+  drawScreens();
 }
 $('#fxlist').addEventListener('input', (e) => {
   const inp = e.target, k = inp.dataset.k;
@@ -2308,6 +2346,7 @@ $('#fxlist').addEventListener('change', (e) => {
   if (e.target.id === 'fxpSel' && e.target.value) applyFxp(allFxp()[e.target.value]);
 });
 $('#fxlist').addEventListener('click', (e) => {
+  const rs = e.target.closest('[data-reset]'); if (rs) { resetModule(rs.dataset.reset); return; }
   const t = e.target.closest('[data-on]');
   if (t) { const id = t.dataset.on; fx.on[id] = !fx.on[id]; APPLY[id](); syncFx(); saveFx(); return; }
   const sg = e.target.closest('[data-fxseg] button');
@@ -2433,6 +2472,139 @@ let devTimer = 0;
 if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(devTimer); devTimer = setTimeout(checkDevice, 500); });
 setTimeout(checkDevice, 0);
 $('#scrollSpeed').addEventListener('dblclick', () => { st.scroll = 50; saveSt(); syncSettings(); }); // double-click on a slider = default value
+const AMB = ['aOcean', 'aRain', 'aThunder', 'aWind', 'aForest', 'aNight', 'aStream', 'aFire'];
+const knob = (min, max, step, origin, reset, fmt, apply) => ({ min, max, step, origin, reset, fmt, apply });
+const pct = (v) => v + '%', dbf = (v) => sgn(v) + (+v).toFixed(1) + ' dB';
+let irTimer = 0; const irSoon = () => { clearTimeout(irTimer); irTimer = setTimeout(() => applyReverb(true), 160); }; // a new impulse response once the knob rests
+Object.assign(KNOBS, {
+  gain: knob(-12, 12, 0.5, 0, 0, dbf, () => applyEq()), bass: knob(-12, 12, 0.5, 0, 0, dbf, () => applyEq()), mid: knob(-12, 12, 0.5, 0, 0, dbf, () => applyEq()), high: knob(-12, 12, 0.5, 0, 0, dbf, () => applyEq()),
+  spreadLow: knob(0, 300, 10, 0, 120, (v) => (v ? v + ' Hz' : 'Off'), () => applySpread()),
+  pan: knob(-50, 50, 1, 0, 0, (v) => (v === 0 ? 'C' : v < 0 ? 'L ' + -v : 'R ' + v), () => applySpread()),
+  fine: knob(-50, 50, 1, 0, 0, (v) => sgn(v) + v + ' ct', () => { applyPitch(); updateEngine(); }),
+  dTime: knob(20, 1500, 5, 20, 300, (v) => v + ' ms', () => applyDelay()), dFb: knob(0, 85, 1, 0, 35, pct, () => applyDelay()), dPP: knob(0, 100, 1, 0, 0, pct, () => applyDelay()),
+  dTone: knob(-100, 100, 1, 0, 0, (v) => (v === 0 ? 'Flat' : (v < 0 ? 'Dark ' : 'Brt ') + Math.abs(v)), () => applyDelay()), dMix: knob(0, 100, 1, 0, 0, pct, () => applyDelay()),
+  rPre: knob(0, 250, 1, 0, 0, (v) => v + ' ms', () => applyReverb(false)), rSize: knob(0.3, 6, 0.1, 0.3, 2, (v) => v.toFixed(1) + ' s', irSoon), rMix: knob(0, 100, 1, 0, 0, pct, () => applyReverb(false)),
+  sat: knob(0, 100, 1, 0, 0, pct, () => applyLofi()), wow: knob(0, 100, 1, 0, 0, pct, () => applyLofi()), crackle: knob(0, 100, 1, 0, 0, pct, () => applyLofi())
+});
+for (const k of AMB) KNOBS[k] = knob(0, 100, 1, 0, 0, (v) => (v ? v + '%' : 'Off'), () => { if (fx[k] > 0) fx.on.amb = true; applyAmb(); });
+// reset button of each device (its on / off switch is left as it is)
+const MODULE = { eq: ['eq', 'gain'], bass: ['bass', 'mid', 'high'], s: ['spread', 'spreadLow', 'pan'], tp: ['tempo', 'pitch', 'fine'], d: ['dMix', 'dTime', 'dFb', 'dPP', 'dTone', 'dSync', 'dNote'],
+  r: ['rMix', 'rSize', 'rPre', 'rLo', 'rHi', 'rType'], lofi: ['sat', 'wow', 'crackle'], amb: AMB };
+function resetModule(id) {
+  for (const k of MODULE[id]) fx[k] = k === 'eq' ? zero10() : FX_DEFAULT[k];
+  applyAll(); updateEngine(); syncFx(); saveFx();
+}
+// ---- the displays
+let eqSel = 5;
+const fmtF = (f) => (f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz');
+function biquadDb(type, f0, q, gain, f) { // response of an equalizer filter at the frequency f
+  const sr = 48000, A = 10 ** (gain / 40), w0 = 2 * Math.PI * f0 / sr, w = 2 * Math.PI * f / sr, cw = Math.cos(w0), sw = Math.sin(w0), al = sw / (2 * q);
+  let b0, b1, b2, a0, a1, a2;
+  if (type === 'peak') { b0 = 1 + al * A; b1 = -2 * cw; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cw; a2 = 1 - al / A; }
+  else { const s2 = 2 * Math.sqrt(A) * sw * Math.SQRT1_2, k = type === 'low' ? -1 : 1; // shelves
+    b0 = A * ((A + 1) + k * (A - 1) * cw + s2); b1 = -2 * k * A * ((A - 1) + k * (A + 1) * cw); b2 = A * ((A + 1) + k * (A - 1) * cw - s2);
+    a0 = (A + 1) - k * (A - 1) * cw + s2; a1 = 2 * k * ((A - 1) - k * (A + 1) * cw); a2 = (A + 1) - k * (A - 1) * cw - s2; }
+  const mag = (c0, c1, c2) => Math.hypot(c0 + c1 * Math.cos(w) + c2 * Math.cos(2 * w), c1 * Math.sin(w) + c2 * Math.sin(2 * w));
+  return 20 * Math.log10(mag(b0, b1, b2) / mag(a0, a1, a2));
+}
+function pen(id) { // a canvas at the screen's resolution, with the colours of the theme
+  const c = document.getElementById(id); if (!c || !c.clientWidth) return null;
+  const k = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
+  const g = c.getContext('2d'), css = getComputedStyle(c), v = (n) => css.getPropertyValue(n).trim();
+  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
+  return { g, w, h, accent: v('--accent'), text: v('--text'), muted: v('--muted') };
+}
+const xOfF = (f, w) => 6 + (w - 12) * Math.log(f / 20) / Math.log(1000), fOfX = (x, w) => 20 * 1000 ** ((x - 6) / (w - 12));
+function grid(p, range) {
+  const { g, w, h } = p; g.strokeStyle = p.muted; g.globalAlpha = 0.22; g.lineWidth = 1; g.beginPath();
+  for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { const x = Math.round(xOfF(f, w)) + 0.5; g.moveTo(x, 0); g.lineTo(x, h); }
+  for (const d of [-range / 2, 0, range / 2]) { const y = Math.round(h / 2 - d / range * (h - 12) / 2) + 0.5; g.moveTo(0, y); g.lineTo(w, y); }
+  g.stroke(); g.globalAlpha = 1;
+}
+function curve(p, range, dbAt) {
+  const { g, w, h } = p; g.strokeStyle = p.accent; g.lineWidth = 2; g.beginPath();
+  for (let x = 0; x <= w; x += 2) { const y = h / 2 - Math.max(-range, Math.min(range, dbAt(fOfX(x, w)))) / range * (h - 12) / 2; if (x) g.lineTo(x, y); else g.moveTo(x, y); }
+  g.stroke();
+}
+const eqY = (db, h) => h / 2 - db / 15 * (h - 12) / 2;
+let spec = null;
+function drawEq() {
+  const p = pen('cvEq'); if (!p) return; const { g, w, h } = p; grid(p, 15);
+  if (G && G.anOut && !audio.paused) { // what is being heard, behind the curve
+    if (!spec) spec = new Float32Array(G.anOut.frequencyBinCount); G.anOut.getFloatFrequencyData(spec); const bin = ctx.sampleRate / G.anOut.fftSize;
+    g.fillStyle = p.text; g.globalAlpha = 0.13; g.beginPath(); g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 3) { const i = Math.min(spec.length - 1, Math.max(0, Math.round(fOfX(x, w) / bin))), v = Math.max(0, Math.min(1, (spec[i] + 95) / 75)); g.lineTo(x, h - v * (h - 4)); }
+    g.lineTo(w, h); g.fill(); g.globalAlpha = 1;
+  }
+  curve(p, 15, (f) => EQ_F.reduce((sum, f0, i) => sum + (fx.eq[i] ? biquadDb('peak', f0, 1.41, fx.eq[i], f) : 0), 0));
+  EQ_F.forEach((f, i) => { g.beginPath(); g.arc(xOfF(Math.min(f, 16000), w), eqY(fx.eq[i], h), i === eqSel ? 6 : 4.5, 0, 7); g.fillStyle = i === eqSel ? p.accent : p.muted; g.fill(); });
+  const r = $('#eqBand'); if (r) r.textContent = fmtF(EQ_F[eqSel]) + '  ' + dbf(fx.eq[eqSel]);
+}
+function drawTone() {
+  const p = pen('cvTone'); if (!p) return; grid(p, 15);
+  curve(p, 15, (f) => biquadDb('low', 110, 0.707, fx.bass, f) + biquadDb('peak', 1000, 0.8, fx.mid, f) + biquadDb('high', 4500, 0.707, fx.high, f));
+}
+let scopeL = null, scopeR = null;
+function drawScope() {
+  const p = pen('cvScope'); if (!p) return; const { g, w, h } = p, cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 6;
+  g.strokeStyle = p.muted; g.globalAlpha = 0.25; g.beginPath(); g.moveTo(cx - r, cy - r); g.lineTo(cx + r, cy + r); g.moveTo(cx + r, cy - r); g.lineTo(cx - r, cy + r); g.stroke(); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); g.globalAlpha = 1;
+  if (G && G.anL && !audio.paused) { // left against right: upright = mono, wide = stereo
+    if (!scopeL) { scopeL = new Float32Array(G.anL.fftSize); scopeR = new Float32Array(G.anR.fftSize); }
+    G.anL.getFloatTimeDomainData(scopeL); G.anR.getFloatTimeDomainData(scopeR); g.fillStyle = p.accent;
+    for (let i = 0; i < scopeL.length; i += 2) { const x = (scopeR[i] - scopeL[i]) * 0.9, y = (scopeL[i] + scopeR[i]) * 0.9; g.fillRect(cx + Math.max(-1, Math.min(1, x)) * r, cy - Math.max(-1, Math.min(1, y)) * r, 1.6, 1.6); }
+  } else { g.strokeStyle = p.accent; g.lineWidth = 2; g.beginPath(); g.ellipse(cx + (fx.pan || 0) / 50 * r * 0.5, cy, Math.max(1, r * 0.42 * fx.spread / 100), r * 0.8, 0, 0, 7); g.stroke(); }
+}
+function drawEcho() {
+  const p = pen('cvEcho'); if (!p) return; const { g, w, h } = p, t = delayTime(), span = 4, mid = h / 2, fb = fx.dFb / 100, mix = fx.dMix / 100;
+  g.strokeStyle = p.muted; g.globalAlpha = 0.3; g.beginPath(); g.moveTo(0, mid + 0.5); g.lineTo(w, mid + 0.5); for (let s2 = 1; s2 < span; s2++) { g.moveTo(s2 / span * w + 0.5, 0); g.lineTo(s2 / span * w + 0.5, h); } g.stroke(); g.globalAlpha = 1;
+  g.fillStyle = p.text; g.fillRect(3, mid - (h / 2 - 4), 3, h - 8);
+  g.fillStyle = p.accent;
+  for (let n = 1, a = mix; n < 60 && n * t < span && a > 0.01; n++, a *= fb) {
+    const x = 3 + n * t / span * (w - 8), len = a * (h / 2 - 4), bounce = fx.dPP / 100, left = n % 2 === 1;
+    g.fillRect(x, mid - len * (left ? 1 : 1 - bounce), 3, len * (left ? 1 : 1 - bounce)); g.fillRect(x, mid, 3, len * (left ? 1 - bounce : 1)); // top = left, bottom = right
+  }
+}
+function drawVerb() {
+  const p = pen('cvVerb'); if (!p) return; const { g, w, h } = p, span = 6.5, pre = fx.rPre / 1000, len = fx.rSize, mix = Math.max(0.15, fx.rMix / 100), shape = { room: 9, hall: 3, plate: 5, spring: 5 }[fx.rType];
+  g.fillStyle = p.text; g.fillRect(3, 4, 3, h - 6);
+  g.fillStyle = p.accent; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let x = 8 + pre / span * w; x < w; x += 2) {
+    const u = (x - 8 - pre / span * w) / (len / span * w); if (u >= 1) break;
+    let a = fx.rType === 'hall' ? (1 - u) ** 3 * Math.min(1, u * 14 + 0.25) : Math.exp(-shape * u) * (1 - u);
+    if (fx.rType === 'spring') a *= 0.35 + 0.65 * Math.abs(Math.sin(u * len * 90));
+    const hh = a * mix * (h - 6) * (0.65 + 0.35 * rnd()); g.globalAlpha = 0.9; g.fillRect(x, h - 2 - hh, 1.4, hh);
+  }
+  g.globalAlpha = 1;
+}
+function drawLofi() {
+  const p = pen('cvLofi'); if (!p) return; const { g, w, h } = p, sat = fx.sat / 100, k = 1 + 4 * sat, sq = h - 8;
+  g.strokeStyle = p.muted; g.globalAlpha = 0.35; g.strokeRect(4.5, 4.5, sq, sq); g.beginPath(); g.moveTo(4, 4 + sq); g.lineTo(4 + sq, 4); g.stroke(); g.globalAlpha = 1;
+  g.strokeStyle = p.accent; g.lineWidth = 2; g.beginPath();
+  for (let i = 0; i <= 40; i++) { const x = i / 20 - 1, y = sat ? Math.tanh(k * x) / Math.tanh(k) : x; if (i) g.lineTo(4 + i / 40 * sq, 4 + sq / 2 - y * sq / 2); else g.moveTo(4, 4 + sq); } g.stroke();
+  const x0 = sq + 14, wow = fx.wow / 100; g.lineWidth = 1.5; g.beginPath();
+  for (let x = x0; x < w - 4; x += 2) { const u = (x - x0) / (w - x0), y = h / 2 + wow * (Math.sin(u * 9) * h * 0.25 + Math.sin(u * 61) * h * 0.05); if (x > x0) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke();
+  let seed = 11; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647; g.fillStyle = p.text;
+  for (let i = 0; i < fx.crackle * 0.9; i++) g.fillRect(x0 + rnd() * (w - x0 - 6), rnd() * (h - 4), 1.5, 1.5);
+}
+function drawScreens() {
+  if (!$('#v-fx').classList.contains('on')) return;
+  drawEq(); drawTone(); drawScope(); drawEcho(); drawVerb(); drawLofi();
+  const T = fx.tempo, sh = semis(); const t = $('#lcdTempo');
+  if (t) { t.textContent = T + ' %' + (trackBpm ? '  ·  ' + Math.round(trackBpm * T / 100) + ' BPM' : ''); $('#lcdPitch').textContent = sgn(sh) + sh.toFixed(2) + ' st'; }
+}
+setInterval(() => { if ($('#v-fx').classList.contains('on') && !isHidden() && !audio.paused) { drawEq(); drawScope(); } }, 66); // moving displays, only while they can be seen
+addEventListener('resize', () => drawScreens());
+$('#fxlist').addEventListener('pointerdown', (e) => { // drag a point of the equalizer up or down
+  const c = e.target.closest('#cvEq'); if (!c || e.button > 0) return; e.preventDefault();
+  const r = c.getBoundingClientRect(), x = e.clientX - r.left;
+  eqSel = EQ_F.reduce((best, f, i) => (Math.abs(xOfF(Math.min(f, 16000), r.width) - x) < Math.abs(xOfF(Math.min(EQ_F[best], 16000), r.width) - x) ? i : best), 0);
+  const y0 = e.clientY, v0 = fx.eq[eqSel]; let moved = false;
+  const mv = (m) => { if (!moved && Math.abs(m.clientY - y0) < 2) return; moved = true; fx.eq[eqSel] = Math.max(-12, Math.min(12, Math.round((v0 + (y0 - m.clientY) / (r.height - 12) * 30) * 2) / 2)); applyEq(); syncFx(); saveFx(); };
+  const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+  window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); drawEq();
+});
+$('#fxlist').addEventListener('dblclick', (e) => { if (e.target.closest('#cvEq')) { fx.eq[eqSel] = 0; applyEq(); syncFx(); saveFx(); } });
 buildFx();
 
 /* ---------- long names scroll instead of overflowing ---------- */
@@ -2609,6 +2781,8 @@ function openCtx(e, label, canQueue) {
   ctxTarget.files = ctxTarget.tracks.map((t) => t.file);
   $('#ctxLabel').textContent = label;
   $('#ctxNextTrack').hidden = $('#ctxNextAlbum').hidden = !canQueue;
+  $('#ctxMix').hidden = ctxTarget.mode !== 'album';
+  if (ctxTarget.mode === 'album') $('#ctxMixLabel').textContent = noMix.includes(albumKey(ctxTarget.tracks[0])) ? 'Turn transitions on for this album' : 'Turn transitions off for this album';
   $('#ctxShow').hidden = !(window.api.showInFolder && ctxTarget.mode === 'track');
   const m = $('#ctx'); m.hidden = false;
   m.style.left = Math.max(4, Math.min(e.clientX, innerWidth - m.offsetWidth - 4)) + 'px';
@@ -2618,6 +2792,12 @@ function openCtx(e, label, canQueue) {
 $('#title').addEventListener('contextmenu', (e) => { // Player: the title of the playing track
   const t = queue[qi]; if (!t) return;
   e.preventDefault(); ctxTarget = { tracks: [t], mode: 'track' }; openCtx(e, 'Edit metadata…', false);
+});
+$('#ctxMix').onclick = () => { const t = ctxTarget; hideCtx(); if (t) toggleAlbumMix(t.tracks[0]); };
+$('#stage').addEventListener('contextmenu', (e) => { // Player: right-click on the cover = the album of the playing track
+  const t = queue[qi]; if (!t || e.target.closest('.ovbtn')) return;
+  e.preventDefault(); const loc = fileIndex.get(t.file), al = loc && tree[loc[0]].albums[loc[1]];
+  ctxTarget = { tracks: al ? al.tracks : [t], mode: 'album', label: al ? al.name : t.album }; openCtx(e, 'Edit album metadata…', false);
 });
 $('#ctxShow').onclick = () => { const t = ctxTarget; hideCtx(); if (t) window.api.showInFolder(t.files[0]); };
 $('#ctxNextTrack').onclick = () => { const t = ctxTarget; hideCtx(); if (t) queueInsert(t.tracks, 'track'); };
@@ -2740,6 +2920,7 @@ function tab(name) {
     $('#t-' + n).classList.toggle('on', n === name);
   }
   paintCover();
+  if (name === 'fx') { requestAnimationFrame(drawScreens); setTimeout(drawScreens, 500); } // once laid out, and after the colour change
   if (name === 'lib' && from !== 0 && queue.length) revealCurrent();
   requestAnimationFrame(refreshAutoMq);
 }
@@ -2804,7 +2985,7 @@ syncSettings(); sendCfg(); setTimeout(keepShown, 400);
 /* ---------- transitions between two songs (crossfade / automix) ----------
    The ending song is handed to a second player (a decoded copy of its last seconds) which fades out,
    while the next one starts in the normal player and fades in. */
-const mixAllowed = () => !!G && repeat !== 2 && !(isOn('tp') && (fx.tempo !== 100 || fx.pitch !== 0));
+const mixAllowed = () => !!G && repeat !== 2 && !(isOn('tp') && (fx.tempo !== 100 || semis() !== 0));
 function mixNext() { // the track that will follow by itself, or -1
   if (queue.length < 2) return -1;
   if (shuffle) { ensureShuffle(qi); return shufPos + 1 >= shuffleOrder.length && repeat !== 1 ? -1 : shuffleNextIdx(); }
@@ -2829,6 +3010,15 @@ async function decodeAt(file, rate) {
 const pairKey = (a, b) => a + '\n' + b;
 let pairs = {}; try { pairs = JSON.parse(localStorage.getItem('transitions') || '{}'); } catch {}
 const savePairs = () => { try { localStorage.setItem('transitions', JSON.stringify(pairs)); } catch {} };
+// albums meant to be heard as they are: no transition between two of their tracks
+const albumKey = (t) => t.file.replace(/[\\/][^\\/]*$/, '') + '\n' + t.album;
+let noMix = []; try { noMix = JSON.parse(localStorage.getItem('noMixAlbums') || '[]'); } catch {}
+const keptWhole = (a, b) => !!a && !!b && albumKey(a) === albumKey(b) && noMix.includes(albumKey(a));
+function toggleAlbumMix(t) {
+  const k = albumKey(t), i = noMix.indexOf(k); if (i < 0) noMix.push(k); else noMix.splice(i, 1);
+  try { localStorage.setItem('noMixAlbums', JSON.stringify(noMix)); } catch {}
+  MIX.prep = null; toast(i < 0 ? 'No transitions within “' + t.album + '”' : 'Transitions back on for “' + t.album + '”');
+}
 const mixSettings = (t, n) => [st.mix, st.mixSec, st.mixTrim, st.mixBpm, st.mixSections, JSON.stringify(pairs[pairKey(t.file, n.file)] || null)].join();
 async function mixPrepare(t, n) {
   const c = pairs[pairKey(t.file, n.file)] || null;
@@ -2860,6 +3050,7 @@ function mixTick() {
   if (MIX.switching || !mixAllowed() || audio.paused || !(audio.duration > 0)) return;
   const t = queue[qi], ni = t ? mixNext() : -1; if (ni < 0) return;
   const n = queue[ni], custom = pairs[pairKey(t.file, n.file)];
+  if (keptWhole(t, n)) return;
   if (!custom && (st.mix === 'off' || (st.mixGapless && follows(t, n)))) return;
   if (sleep.mode === 'album' && n.album !== t.album) return;
   if (audio.duration < 20) return;
@@ -3310,6 +3501,7 @@ addEventListener('pointerup', () => { pointerDown = false; sendHold(); }, true);
 addEventListener('blur', () => { pointerDown = false; sendHold(); });
 setInterval(sendHold, 150);
 if (window.api.onAway) window.api.onAway((away) => {
+  awayNow = away;
   if (!away || st.miniCover || !st.backToPlayer || !$('#edit').hidden) return;
   if (!$('#v-play').classList.contains('on')) tab('play'); else closeOverlays();
 });
@@ -3343,7 +3535,7 @@ setInterval(() => { // the progress line of the mini cover
 }, 400);
 
 /* ---------- atmosphere: looping ambient sounds, made here (no sound files) ---------- */
-const AMB = ['aOcean', 'aRain', 'aThunder', 'aWind', 'aForest', 'aNight', 'aStream', 'aFire'], ambPlaying = {};
+const ambPlaying = {};
 const AMB_SR = 22050, AMB_LEN = 30;
 function ambSynth(kind, d, side) { // fills 31 s of one channel
   const sr = AMB_SR, n = d.length, TAU = Math.PI * 2, rnd = () => Math.random() * 2 - 1;
